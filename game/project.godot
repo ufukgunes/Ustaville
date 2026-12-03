@@ -12,6 +12,7 @@ config_version=5
 
 config/name="Ustaville"
 run/main_scene="res://scenes/town.tscn"
+config/icon="res://assets/icon.png"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 
 [autoload]
