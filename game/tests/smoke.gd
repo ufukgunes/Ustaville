@@ -388,6 +388,15 @@ func _test_house_play() -> void:
 			and cat["pos"].distance_to(hp.slide_bottom()) < 20.0, "evde oyun: komşu ve kedi aşağıya iner")
 	hp._press(hp.home_pos())
 	check(hp.going_to == Flow.TOWN, "evde oyun: ev düğmesi mahalleye döner")
+	var left_at: float = hp.center_x() + float(save.get_house_value(HOUSE, "play_layout", {}).get("things", [0, 0, 0, 0, 0, 0, 0, 0])[7])
+	hp.free()
+
+	# Eve yeniden girince çocuğun bıraktığı düzen durur.
+	hp = load("res://scenes/house_play.tscn").instantiate()
+	root.add_child(hp)
+	check(not hp.lights[0] and hp.lights[1], "evde oyun: ışıkların durumu hatırlanır")
+	check(is_equal_approx(hp.things[7]["pos"].x, grab_at.x - 200.0) and is_equal_approx(left_at, grab_at.x - 200.0)
+			and is_equal_approx(hp.things[7]["pos"].y, hp.rest_y(hp.things[7]["pos"].x)), "evde oyun: taşınan komşunun yeri hatırlanır")
 	hp.free()
 
 

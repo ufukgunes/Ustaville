@@ -86,6 +86,30 @@ func _ready() -> void:
 			things.append({"kind": "furniture", "type": rooms[i], "pos": Vector2(r.position.x + r.size.x * (0.3 + k * 0.4), floor_y()), "hop": 0.0})
 	things.append({"kind": "cat", "type": "", "pos": Vector2(room_rect(0).get_center().x, floor_y()), "hop": 0.0})
 	things.append({"kind": "neighbor", "type": "", "pos": Vector2(room_rect(rooms.size() - 1).get_center().x, floor_y()), "hop": 0.0})
+	_restore_layout()
+
+
+## Çocuğun bıraktığı düzen: eşyaların yeri (ekran ortasına göre x) ve ışıklar.
+## Oda sayısı değiştiyse (plan yeniden kurulduysa) eski düzen yok sayılır.
+func _restore_layout() -> void:
+	var saved: Dictionary = Save.get_house_value(house_id, "play_layout", {})
+	var xs: Array = saved.get("things", [])
+	var saved_lights: Array = saved.get("lights", [])
+	if xs.size() != things.size() or saved_lights.size() != lights.size():
+		return
+	for i in things.size():
+		var x := clampf(center_x() + float(xs[i]), 40.0, get_viewport_rect().size.x - 40.0)
+		things[i]["pos"] = Vector2(x, rest_y(x))
+	for i in lights.size():
+		lights[i] = bool(saved_lights[i])
+
+
+func _store_layout() -> void:
+	var xs: Array = []
+	for thing in things:
+		xs.append(roundf(thing["pos"].x - center_x()))
+	Save.set_house_value(house_id, "play_layout", {"things": xs, "lights": lights.duplicate()})
+	Save.save_game()
 
 
 func _process(delta: float) -> void:
@@ -141,6 +165,7 @@ func _press(pos: Vector2) -> void:
 		if pos.distance_to(bulb_pos(i)) <= BULB_RADIUS:
 			lights[i] = not lights[i]
 			Sfx.play("click")
+			_store_layout()
 			return
 	if has_ball and pos.distance_to(ball_pos()) <= BALL_RADIUS:
 		party = not party
@@ -165,6 +190,7 @@ func _release() -> void:
 		Sfx.play({"cat": "meow", "neighbor": "giggle"}.get(things[active]["kind"], "boing"))
 	elif mode == Mode.DRAG:
 		Sfx.play("pop")
+		_store_layout()
 	mode = Mode.IDLE
 	active = -1
 
