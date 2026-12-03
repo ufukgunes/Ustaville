@@ -1,7 +1,10 @@
-One floor slab section seen exactly from the side: a wide, thin horizontal
-rectangle, about six times wider than tall. Bread brown wooden planks on top of a
-concrete grey slab, with visible plank ends.
+One floor slab section drawn as a pure side elevation: a simple flat horizontal
+rectangle, about six times wider than tall, with square ends. The top surface is
+not visible at all. The upper half of the rectangle is a row of bread brown wooden
+plank ends, all the same single bread brown color; the lower half is a plain
+concrete grey slab.
 
-Flat front view like a piece of a paper dollhouse, strictly no perspective. Light comes from the upper left. This is a modular building piece that will be joined to other pieces in a game: clean straight outer edges, nothing cropped, nothing else in the picture.
+Strictly no perspective and no 3D: just a flat striped bar.
+Only this one object in the picture: no color swatches, no palette samples, no extra shapes, nothing else.
 
-Background: completely flat, uniform pure magenta #FF00FF with no gradient, no shadow on the background and no ground line. Generous empty margin around the subject.
+Background: the whole background is one single flat color, pure magenta #FF00FF (red 255, green 0, blue 255), like a chroma key screen. No gradient, no pink, no shadow on the background, no ground line. Generous empty margin around the subject.

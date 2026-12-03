@@ -14,7 +14,7 @@
     "grid": [6, 4],
     "battery": [0, 1],
     "bulbs": [[5, 0], [5, 3]],
-    "available": { "wire_straight": 6, "wire_corner": 4, "switch": 1 }
+    "available": { "wire_straight": 12, "wire_corner": 4, "switch": 1 }
   },
   "quake": { "levels": 3, "brace_budget": 3 },
   "rewards": ["slide", "disco_ball"],

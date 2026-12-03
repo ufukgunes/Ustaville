@@ -25,6 +25,8 @@ func _run() -> void:
 	_test_helper()
 	_test_plan_logic()
 	_test_plan_scene()
+	_test_electric_logic()
+	_test_electric_scene()
 	_test_scenes_load()
 
 	_restore_saves(kept)
@@ -144,6 +146,125 @@ func _test_plan_scene() -> void:
 	var layout: Variant = save.get_house_value(HOUSE, "plan_layout")
 	check(typeof(layout) == TYPE_ARRAY and layout.size() == 3, "plan sahnesi: yerleşim kaydedildi")
 	plan.free()
+
+
+func _test_electric_logic() -> void:
+	var L := ElectricLogic
+	var grid := Vector2i(6, 4)
+	var battery := Vector2i(0, 1)
+	var bulbs: Array[Vector2i] = [Vector2i(5, 0), Vector2i(5, 3)]
+	var avail := {"wire_straight": 12, "wire_corner": 4, "switch": 1}
+	check(L.opposite(L.UP) == L.DOWN and L.opposite(L.LEFT) == L.RIGHT, "elektrik: karşı yönler")
+
+	# Tek kablo lambayı yakmaz: halka yok.
+	var line := {Vector2i(0, 0): {"type": "battery"}, Vector2i(2, 0): {"type": "bulb"},
+			Vector2i(1, 0): {"type": "wire_straight", "rot": 0}}
+	check(L.live_cells(line, Vector2i(0, 0)).is_empty(), "elektrik: tek kablo lambayı yakmaz")
+
+	var solution := L.auto_solution(battery, bulbs, avail)
+	check(solution.size() == 13, "elektrik: çırağın halkası 13 parça")
+	var board := {battery: {"type": "battery"}, bulbs[0]: {"type": "bulb"}, bulbs[1]: {"type": "bulb"}}
+	for step in solution:
+		board[step["cell"]] = step["piece"].duplicate()
+	var live := L.live_cells(board, battery)
+	check(live.has(bulbs[0]) and live.has(bulbs[1]) and live.size() == 16, "elektrik: kapalı halkada iki lamba yanar")
+	check(L.dangling(board).is_empty(), "elektrik: kapalı halkada boşta uç yok")
+
+	var gap: Dictionary = board[Vector2i(2, 0)]
+	board.erase(Vector2i(2, 0))
+	check(L.live_cells(board, battery).is_empty(), "elektrik: bir parça eksikse lamba yanmaz")
+	check(L.dangling(board).size() == 2, "elektrik: boşluğun iki ucu kıvılcım yeri")
+	check(L.best_rot(board, Vector2i(2, 0), "wire_straight", grid) == 0, "elektrik: parça boşluğa kendiliğinden döner")
+	board[Vector2i(2, 0)] = {"type": "switch", "rot": 0, "closed": false}
+	check(L.live_cells(board, battery).is_empty(), "elektrik: açık anahtar devreyi keser")
+	board[Vector2i(2, 0)]["closed"] = true
+	check(L.live_cells(board, battery).has(bulbs[1]), "elektrik: kapalı anahtar iletir")
+	board[Vector2i(2, 0)] = gap
+
+	board[Vector2i(4, 0)]["rot"] = 1  # yatay kablo dikeye döndü
+	check(not L.live_cells(board, battery).has(bulbs[0]), "elektrik: yanlış dönmüş kablo halkayı bozar")
+
+	var few := {"wire_straight": 6, "wire_corner": 4, "switch": 1}
+	check(L.auto_solution(battery, bulbs, few).is_empty(), "elektrik: parça yetmezse çırak çözüm vermez")
+	var empty := {battery: {"type": "battery"}}
+	check(L.best_rot(empty, Vector2i(0, 0), "wire_corner", grid) == 1, "elektrik: köşe duvara değil içeri döner")
+	check(L.best_rot(empty, Vector2i(0, 2), "wire_straight", grid) == 1, "elektrik: pilin altındaki kablo dikey döner")
+
+
+## Sahneyi dokunuşlarla oynatır: yerleştirme, dürtme, döndürme, anahtar, parti, kayıt.
+func _test_electric_scene() -> void:
+	var el: Node2D = load("res://scenes/puzzles/electric.tscn").instantiate()
+	root.add_child(el)
+	var solution: Array[Dictionary] = ElectricLogic.auto_solution(el.battery, el.bulbs, el.available)
+	check(el.counts["wire_straight"] == 12 and not el.all_lit, "elektrik sahnesi: tepsi dolu, lambalar sönük")
+
+	for i in solution.size() - 1:
+		_place(el, solution[i]["piece"]["type"], solution[i]["cell"])
+	check(not el.all_lit and el.counts["wire_straight"] == 2, "elektrik sahnesi: son parça eksikken yanmaz")
+	el._press(el.cell_center(el.battery))
+	check(el.sparks.size() == 1 and el.cat_puff > 0.0 and el.helper.fails == 1, "elektrik sahnesi: açık devrede kıvılcım ve kedi")
+	var last: Dictionary = solution[-1]
+	_place(el, last["piece"]["type"], last["cell"])
+	check(el.all_lit and el.won, "elektrik sahnesi: halka kapanınca lambalar yanar")
+	var right := true
+	for step in solution:
+		if el.board[step["cell"]]["rot"] % 2 != step["piece"]["rot"] % 2 and step["piece"]["type"] == "wire_straight":
+			right = false
+		if step["piece"]["type"] == "wire_corner" and el.board[step["cell"]]["rot"] != step["piece"]["rot"]:
+			right = false
+	check(right, "elektrik sahnesi: parçalar kendiliğinden doğru döndü")
+
+	var cell := Vector2i(2, 0)
+	_tap(el, cell)
+	check(not el.all_lit, "elektrik sahnesi: kabloya dokununca döner, devre kopar")
+	_tap(el, cell)
+	check(el.all_lit, "elektrik sahnesi: tekrar dokununca düzelir")
+
+	# Kabloyu tepsiye at, yerine anahtar koy, aç/kapat.
+	el._press(el.cell_center(cell))
+	el._drag(Vector2(40, 40))
+	el._release()
+	check(not el.board.has(cell) and el.counts["wire_straight"] == 2, "elektrik sahnesi: dışarı atılan parça tepsiye döner")
+	_place(el, "switch", cell)
+	check(el.all_lit and el.counts["switch"] == 0, "elektrik sahnesi: anahtar kapalı başlar")
+	_tap(el, cell)
+	check(not el.all_lit and el.won, "elektrik sahnesi: anahtar ışıkları söndürür")
+	_tap(el, cell)
+	check(el.all_lit, "elektrik sahnesi: anahtar ışıkları yakar")
+	_place(el, "wire_straight", Vector2i(5, 0))
+	check(el.counts["wire_straight"] == 2, "elektrik sahnesi: dolu kareye parça konmaz")
+
+	el._process(2.0)
+	el._press(el.ball_pos())
+	check(save.is_puzzle_solved(HOUSE, "electric"), "elektrik sahnesi: disko topuna dokununca kaydedilir")
+	check(save.get_house_value(HOUSE, "electric_layout", []).size() == 13, "elektrik sahnesi: devre kaydedildi")
+	el.free()
+
+	# Çırak: üç kez boşa dürt, yardımı kabul et.
+	el = load("res://scenes/puzzles/electric.tscn").instantiate()
+	root.add_child(el)
+	_place(el, "wire_corner", Vector2i(3, 2))
+	for i in 3:
+		el._press(el.cell_center(el.battery))
+		el._release()
+	check(el.help_visible, "elektrik sahnesi: 3. dürtmede çırak teklif eder")
+	el._press(el.help_pos())
+	check(el.mode == el.Mode.BUSY and not el.board.has(Vector2i(3, 2)), "elektrik sahnesi: çırak tahtayı toplar")
+	for step in solution:
+		el._apprentice_place(step)
+	check(el.won and el.counts["wire_straight"] == 1, "elektrik sahnesi: çırak devreyi kurar")
+	el.free()
+
+
+func _place(el: Node2D, type: String, cell: Vector2i) -> void:
+	el._press(el.tray_pos(el.TRAY_TYPES.find(type)))
+	el._drag(el.cell_center(cell))
+	el._release()
+
+
+func _tap(el: Node2D, cell: Vector2i) -> void:
+	el._press(el.cell_center(cell))
+	el._release()
 
 
 func _test_scenes_load() -> void:

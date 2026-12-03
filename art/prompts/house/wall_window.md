@@ -1,8 +1,11 @@
-One square section of a brick house wall with a window in the middle. Brick red
-bricks in neat staggered rows with cream mortar lines. The window has a bread brown
-wooden frame with a cross bar, sky blue glass and a small sill holding one olive
-green potted plant. The piece fills a perfect square.
+One square section of a brick house wall with a window in the middle. The bricks
+are exactly like the reference image: the same brick red color, the same brick
+size, the same staggered rows and the same cream mortar lines. The brick wall
+fills the whole square picture from edge to edge, with no border, no frame and no
+margin around the wall.
 
-Flat front view like a piece of a paper dollhouse, strictly no perspective. Light comes from the upper left. This is a modular building piece that will be joined to other pieces in a game: clean straight outer edges, nothing cropped, nothing else in the picture.
+The window has a bread brown wooden frame with a cross bar, sky blue glass and a
+small sill holding one olive green potted plant.
 
-Background: completely flat, uniform pure magenta #FF00FF with no gradient, no shadow on the background and no ground line. Generous empty margin around the subject.
+Flat front view like a piece of a paper dollhouse, strictly no perspective. Light
+comes from the upper left. No magenta anywhere.

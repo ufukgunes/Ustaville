@@ -12,7 +12,6 @@ const CELL := 120.0
 const MARGIN := Vector2i(2, 1)  # arsanın çevresindeki bahçe (kare)
 const HANDLE_RADIUS := 60.0
 const DOOR_RADIUS := 90.0
-const HELP_RADIUS := 90.0
 const BUILD_SECONDS := 1.6
 const NEXT_SCENE := "res://scenes/puzzles/electric.tscn"
 
@@ -118,7 +117,7 @@ func _press(pos: Vector2) -> void:
 	if solved and door_dist <= DOOR_RADIUS and door_dist <= _nearest_corner_dist(pos):
 		_start_build()
 		return
-	if help_visible and pos.distance_to(help_pos()) <= HELP_RADIUS:
+	if help_visible and pos.distance_to(help_pos()) <= Doodles.HELPER_RADIUS:
 		_apprentice_solve()
 		return
 	for k in range(order.size() - 1, -1, -1):
@@ -308,13 +307,13 @@ func _draw() -> void:
 	for y in range(1, plot.y):
 		draw_line(o + Vector2(0, y * CELL), o + Vector2(plot_px.size.x, y * CELL), grid, 3.0)
 	draw_rect(plot_px, INK, false, 6.0)
-	_draw_cat(o)
+	Doodles.cat(self, o + Vector2((plot.x + 1) * CELL, -CELL * 0.5), overflowing or cat_angry > 0.0, time)
 	for i in order:
 		_draw_room(i)
 	if solved and mode != Mode.BUILDING:
 		_draw_door()
 	if help_visible:
-		_draw_helper()
+		Doodles.helper(self, help_pos(), time)
 
 
 func _draw_room(i: int) -> void:
@@ -391,28 +390,6 @@ func _draw_item(type: String, s: float) -> void:
 			draw_rect(Rect2(-s * 0.3, -s * 0.1, s * 0.6, s * 0.35), CREAM)
 
 
-func _draw_cat(o: Vector2) -> void:
-	var angry := overflowing or cat_angry > 0.0
-	var c := o + Vector2((plot.x + 1) * CELL, -CELL * 0.5)
-	if angry:
-		c.x += sin(time * 40.0) * 4.0
-		for k in 10:  # kabarmış tüyler
-			var dir := Vector2.from_angle(k * TAU / 10.0)
-			draw_line(c + dir * 38.0, c + dir * 54.0, SIMIT.darkened(0.2), 6.0)
-	draw_colored_polygon([c + Vector2(-34, -18), c + Vector2(-26, -52), c + Vector2(-6, -30)], SIMIT)
-	draw_colored_polygon([c + Vector2(34, -18), c + Vector2(26, -52), c + Vector2(6, -30)], SIMIT)
-	draw_circle(c, 38.0, SIMIT)
-	draw_arc(c, 38.0, 0.0, TAU, 32, INK, 5.0)
-	draw_circle(c + Vector2(-13, -4), 5.0, INK)
-	draw_circle(c + Vector2(13, -4), 5.0, INK)
-	if angry:
-		draw_line(c + Vector2(-24, -20), c + Vector2(-6, -12), INK, 5.0)
-		draw_line(c + Vector2(24, -20), c + Vector2(6, -12), INK, 5.0)
-		draw_arc(c + Vector2(0, 22), 9.0, PI, TAU, 12, INK, 4.0)
-	else:
-		draw_arc(c + Vector2(0, 8), 9.0, 0.0, PI, 12, INK, 4.0)
-
-
 func _draw_door() -> void:
 	var p := door_pos()
 	var pulse := 1.0 + 0.12 * sin(time * 5.0)
@@ -421,16 +398,3 @@ func _draw_door() -> void:
 	draw_rect(door, TOMATO)
 	draw_rect(door, INK, false, 6.0)
 	draw_circle(p + Vector2(20, 34), 7.0, SUNFLOWER)
-
-
-func _draw_helper() -> void:
-	var p := help_pos() - Vector2(0, absf(sin(time * 4.0)) * 24.0)
-	draw_circle(p, 72.0, CREAM)
-	draw_arc(p, 72.0, 0.0, TAU, 40, INK, 6.0)
-	draw_circle(p + Vector2(-22, 0), 7.0, INK)
-	draw_circle(p + Vector2(22, 0), 7.0, INK)
-	draw_arc(p + Vector2(0, 18), 22.0, 0.2, PI - 0.2, 16, INK, 5.0)
-	draw_set_transform(p + Vector2(10, -58), 0.35, Vector2.ONE)  # yamuk kask
-	draw_rect(Rect2(-62, -34, 124, 44), TOMATO)
-	draw_rect(Rect2(-62, -34, 124, 44), INK, false, 6.0)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

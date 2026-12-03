@@ -31,6 +31,27 @@ func _run() -> void:
 	plan.help_visible = false
 	plan._refresh()
 	await _shot("plan_3_cozuldu")
+	plan.free()
+
+	var el: Node2D = load("res://scenes/puzzles/electric.tscn").instantiate()
+	root.add_child(el)
+	var solution := ElectricLogic.auto_solution(el.battery, el.bulbs, el.available)
+	for i in 8:
+		el._apprentice_place(solution[i])
+	el.board[Vector2i(2, 2)] = {"type": "switch", "rot": 0, "closed": false}
+	el.counts["switch"] = 0
+	el.help_visible = true
+	el._poke()
+	await _shot("elektrik_1_acik_devre")
+
+	el.board.erase(Vector2i(2, 2))
+	for i in range(8, solution.size()):
+		el._apprentice_place(solution[i])
+	el.board[Vector2i(2, 3)] = {"type": "switch", "rot": 0, "closed": true}
+	el.help_visible = false
+	el._refresh()
+	el._process(2.0)
+	await _shot("elektrik_2_parti")
 	quit()
 
 
