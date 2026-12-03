@@ -16,6 +16,7 @@ const DRAG_THRESHOLD := 30.0
 const GRAVITY := 1400.0
 const HOP_SECONDS := 0.5
 const SLIDE_SECONDS := 1.4
+const SLIDE_HEIGHT := 290.0
 const BULB_RADIUS := 75.0
 const BALL_RADIUS := 120.0
 const HOME_RADIUS := 62.0
@@ -23,7 +24,6 @@ const HOME_RADIUS := 62.0
 const CREAM := Color("FFF6E9")
 const OLIVE := Color("8DB36B")
 const SKY := Color("8CC7E0")
-const SUNFLOWER := Color("F4C95D")
 const INK := Color("3D2E2A")
 const BRICK := Color("B5553C")
 const PARTY: Array[Color] = [Color("E5624B"), Color("8CC7E0"), Color("F4C95D"), Color("8DB36B"), Color("7A5C8E")]
@@ -47,6 +47,7 @@ var bulb_on: Texture2D = preload("res://assets/bulb_on.png")
 var bulb_off: Texture2D = preload("res://assets/bulb_off.png")
 var ball_tex: Texture2D = preload("res://assets/disco_ball.png")
 var ramp_tex: Texture2D = preload("res://assets/ramp.png")
+var slide_tex: Texture2D = preload("res://assets/slide.png")
 
 var mode := Mode.IDLE
 var touch_index := -1
@@ -233,12 +234,21 @@ func home_pos() -> Vector2:
 	return Vector2(100.0, 100.0)
 
 
+## Kaydırak görselinin ekrandaki yeri: direği evin sağ duvarına yaslanır.
+func slide_rect() -> Rect2:
+	var size := Vector2(SLIDE_HEIGHT * slide_tex.get_width() / slide_tex.get_height(), SLIDE_HEIGHT)
+	return Rect2(house_rect().end.x - 6.0, GROUND - size.y + 6.0, size.x, size.y)
+
+
+## Kayışın başı ve sonu: görseldeki oluğun üst ucu ve yerdeki dudağı.
 func slide_top() -> Vector2:
-	return house_rect().position + Vector2(house_rect().size.x + 10.0, 0.0)
+	var r := slide_rect()
+	return r.position + r.size * Vector2(0.27, 0.13)
 
 
 func slide_bottom() -> Vector2:
-	return Vector2(slide_top().x + 270.0, GROUND)
+	var r := slide_rect()
+	return Vector2(r.position.x + r.size.x * 0.8, GROUND)
 
 
 func _near_slide(pos: Vector2) -> bool:
@@ -278,10 +288,8 @@ func _draw() -> void:
 		var ramp_size := Vector2(ramp_tex.get_width(), ramp_tex.get_height()) * (300.0 / ramp_tex.get_width())
 		draw_texture_rect(ramp_tex, Rect2(h.position.x - 300.0, GROUND - ramp_size.y + 8.0, 300.0, ramp_size.y), false)
 	if has_slide:
-		draw_line(slide_top(), slide_bottom(), INK, 44.0)
-		draw_line(slide_top(), slide_bottom(), SUNFLOWER, 32.0)
-		draw_line(slide_bottom(), slide_bottom() + Vector2(50, 0), INK, 44.0)
-		draw_line(slide_bottom(), slide_bottom() + Vector2(46, 0), SUNFLOWER, 32.0)
+		draw_texture_rect(slide_tex, slide_rect(), false)
+
 
 	for i in rooms.size():
 		var r := room_rect(i)

@@ -6,7 +6,7 @@ extends Node2D
 ##   Parçayı sürükle = taşı · tepsiye geri bırak = sil
 ##   Sol üstteki ev düğmesi mahalleye döner. Kurulan şey kaydedilir.
 ##
-## Bulmacalarla açılan ödül parçaları (şimdilik disko topu) tepsiye eklenir.
+## Bulmacalarla açılan ödül parçaları (disko topu, kaydırak) tepsiye eklenir.
 
 const GROUND := 820.0
 const SNAP := Vector2(80.0, 160.0)
@@ -19,11 +19,11 @@ const HOME_RADIUS := 62.0
 const WIDTHS := {
 	"wall_brick": 160.0, "wall_window": 160.0, "door": 104.0, "door_wide": 160.0,
 	"roof_light": 340.0, "roof_heavy": 340.0, "ramp": 320.0, "floor_tile": 320.0,
-	"disco_ball": 150.0,
+	"disco_ball": 150.0, "slide": 400.0,
 }
 const BASE_TYPES: Array[String] = ["wall_brick", "wall_window", "door", "door_wide",
 		"roof_light", "roof_heavy", "ramp", "floor_tile"]
-const REWARD_TYPES: Array[String] = ["disco_ball"]
+const REWARD_TYPES: Array[String] = ["disco_ball", "slide"]
 
 const CREAM := Color("FFF6E9")
 const OLIVE := Color("8DB36B")
