@@ -22,8 +22,10 @@ func _ready() -> void:
 func load_all() -> void:
 	houses.clear()
 	errors.clear()
+	# Editörde her zaman kaynak klasör okunur; res://data/houses yalnızca
+	# tools\export.ps1'in dışa aktarma için aldığı kopyadır ve eski kalabilir.
 	var dir_path := EXPORT_DIR
-	if not DirAccess.dir_exists_absolute(dir_path):
+	if OS.has_feature("editor"):
 		dir_path = ProjectSettings.globalize_path(SOURCE_DIR)
 	var dir := DirAccess.open(dir_path)
 	if dir == null:

@@ -2,3 +2,6 @@
 art/raw/
 __pycache__/
 game/.godot/
+game/data/
+build/
+*.import.tmp
