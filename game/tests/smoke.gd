@@ -27,6 +27,8 @@ func _run() -> void:
 	_test_plan_scene()
 	_test_electric_logic()
 	_test_electric_scene()
+	_test_quake_logic()
+	_test_quake_scene()
 	_test_scenes_load()
 
 	_restore_saves(kept)
@@ -265,6 +267,89 @@ func _place(el: Node2D, type: String, cell: Vector2i) -> void:
 func _tap(el: Node2D, cell: Vector2i) -> void:
 	el._press(el.cell_center(cell))
 	el._release()
+
+
+func _test_quake_logic() -> void:
+	var L := QuakeLogic
+	var none: Array[bool] = [false, false, false]
+	var side: Array[bool] = [true, false, false]
+	var center: Array[bool] = [false, true, false]
+	var outer: Array[bool] = [true, false, true]
+	var all: Array[bool] = [true, true, true]
+	check(L.strength(none) == 0 and L.strength(side) == 2 and L.strength(center) == 3
+			and L.strength(outer) == 5 and L.strength(all) == 7, "deprem: dayanım = destek + simetri")
+	check(L.fail_level(none, false, 3) == 1, "deprem: desteksiz ev ilk sarsıntıda çöker")
+	check(L.fail_level(side, false, 3) == 3, "deprem: yandaki tek destek son şiddete dayanmaz")
+	check(L.fail_level(center, false, 3) == 0, "deprem: ortadaki tek destek hafif çatıyı taşır")
+	check(L.fail_level(center, true, 3) == 2, "deprem: ağır çatı daha erken çökertir")
+	check(L.fail_level(outer, true, 3) == 3 and L.fail_level(all, true, 3) == 0, "deprem: ağır çatı üç destek ister")
+	check(L.fail_level(side, true, 3) == L.fail_level(side, true, 3), "deprem: aynı yerleşim aynı sonuç")
+	check(L.hint(none, false, 3, 3) == {"bay": 1}, "deprem: ipucu en çok işe yarayan bölmeyi gösterir")
+	check(L.hint(all, false, 3, 3).is_empty(), "deprem: sağlam eve ipucu yok")
+	check(L.hint(outer, true, 3, 2) == {"roof": "light"}, "deprem: destek bitince ipucu hafif çatı")
+	check(L.hint(side, false, 3, 1) == {"bay": 1}, "deprem: tek destek yanlış yerdeyse ortayı gösterir")
+	var solution := L.auto_solution(3, 3, 3)
+	check(solution["braces"] == center and solution["heavy"] == false, "deprem: çırak en az destekle çözer")
+	check(L.auto_solution(3, 0, 3).is_empty(), "deprem: desteksiz çözüm yok")
+
+
+## Sahneyi dokunuşlarla oynatır: çökme, ipucu, çırak, damga, taşınma, kayıt.
+func _test_quake_scene() -> void:
+	# Ebeveyn gizlediyse sahne atlanır ve komşu doğrudan taşınır.
+	save.data["settings"]["hide_quake"] = true
+	var hidden: Node2D = load("res://scenes/puzzles/quake.tscn").instantiate()
+	root.add_child(hidden)
+	check(save.get_house_value(HOUSE, "moved_in") == true and not save.is_puzzle_solved(HOUSE, "quake"),
+			"deprem sahnesi: gizliyken atlanır, komşu taşınır")
+	hidden.free()
+	save.data["settings"]["hide_quake"] = false
+	save.data["houses"][HOUSE].erase("moved_in")
+	save.data["unlocked"].clear()
+
+	var q: Node2D = load("res://scenes/puzzles/quake.tscn").instantiate()
+	root.add_child(q)
+	check(q.braces.size() == 3 and q.remaining() == 3 and not q.heavy, "deprem sahnesi: 3 bölme, 3 destek, hafif çatı")
+
+	q._press(q.button_pos())
+	check(q.mode == q.Mode.SHAKING and q.failing_at == 1, "deprem sahnesi: düğme masayı sallar")
+	_advance(q, 1.2)
+	check(q.mode == q.Mode.COLLAPSE, "deprem sahnesi: desteksiz ev ilk şiddette çöker")
+	_advance(q, 3.0)
+	check(q.mode == q.Mode.IDLE and q.hint == {"bay": 1} and q.helper.fails == 1, "deprem sahnesi: ev toplanır, usta ipucu verir")
+
+	q._press(q.tray_pos(0))
+	q.drag_pos = q.bay_rect(0).get_center()
+	q._release()
+	check(q.braces[0] and q.remaining() == 2 and q.hint.is_empty(), "deprem sahnesi: destek bölmeye takılır")
+	q._press(q.bay_rect(0).get_center())
+	q.drag_pos = q.bay_rect(2).get_center()
+	q._release()
+	check(not q.braces[0] and q.braces[2] and q.remaining() == 2, "deprem sahnesi: destek başka bölmeye taşınır")
+	q._press(q.roof_pos(true))
+	check(q.heavy, "deprem sahnesi: ağır çatı seçilir")
+	for i in 2:
+		q._press(q.button_pos())
+		_advance(q, 9.0)
+	check(q.mode == q.Mode.IDLE and q.helper.fails == 3 and q.help_visible, "deprem sahnesi: 3. çöküşte çırak teklif eder")
+
+	q._press(q.help_pos())
+	check(q.braces == [false, true, false] and not q.heavy and q.sloppy, "deprem sahnesi: çırak ortaya destek, hafif çatı")
+	q._press(q.button_pos())
+	_advance(q, 4.0)
+	check(q.mode == q.Mode.SHAKING, "deprem sahnesi: sağlam ev üç şiddet boyunca sallanır")
+	_advance(q, 1.0)
+	check(q.mode == q.Mode.SAFE, "deprem sahnesi: ayakta kalınca damga vurulur")
+	_advance(q, 1.0)
+	q._press(q.stamp_pos())
+	check(save.is_puzzle_solved(HOUSE, "quake") and save.get_house_value(HOUSE, "moved_in") == true,
+			"deprem sahnesi: damgaya dokununca komşu taşınır")
+	check(save.is_unlocked("slide") and save.is_unlocked("disco_ball"), "deprem sahnesi: ödüller açıldı")
+	q.free()
+
+
+func _advance(node: Node, seconds: float) -> void:
+	for i in int(round(seconds / 0.1)):
+		node._process(0.1)
 
 
 func _test_scenes_load() -> void:

@@ -52,6 +52,30 @@ func _run() -> void:
 	el._refresh()
 	el._process(2.0)
 	await _shot("elektrik_2_parti")
+	el.free()
+
+	var q: Node2D = load("res://scenes/puzzles/quake.tscn").instantiate()
+	root.add_child(q)
+	q.set_process(false)  # zamanı test ilerletir
+	q.braces[0] = true
+	q.heavy = true
+	q.hint = {"bay": 1}
+	q.help_visible = true
+	q.queue_redraw()
+	await _shot("deprem_1_hazirlik_ipucu")
+
+	q.hint = {}
+	q.help_visible = false
+	q._start_shake()
+	q._process(3.75)
+	q._process(1.0)
+	await _shot("deprem_2_cokme")
+
+	q.braces.assign([true, true, true])
+	q.mode = q.Mode.SAFE
+	q.t = 1.0
+	q.queue_redraw()
+	await _shot("deprem_3_damga")
 	quit()
 
 
