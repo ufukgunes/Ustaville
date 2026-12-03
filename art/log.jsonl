@@ -1,0 +1,1 @@
+{"time": "2026-12-03T19:19:38", "model": "gemini-3.1-flash-image", "prompt_file": "art\\prompts\\characters\\usta.md", "prompt_sha256": "e6f13379bb92762246e5cff7dcece17078abe1699b05254774336ade267604d5", "refs": [], "aspect": "3:4", "outputs": ["art/raw/characters/usta_20261203-191947_0.png"], "est_cost_usd": 0.067, "status": "ok"}
