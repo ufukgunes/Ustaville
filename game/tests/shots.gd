@@ -76,6 +76,36 @@ func _run() -> void:
 	q.t = 1.0
 	q.queue_redraw()
 	await _shot("deprem_3_damga")
+	q.free()
+
+	# Kayıt yalnızca bellekte değiştirilir; diske yazılmaz.
+	var save: Node = root.get_node("Save")
+	var id: String = root.get_node("HouseData").current_id
+	save.data["houses"][id] = {}
+	var town: Node2D = load("res://scenes/town.tscn").instantiate()
+	root.add_child(town)
+	await _shot("mahalle_1_istek")
+	town.free()
+
+	var card: Node2D = load("res://scenes/request_card.tscn").instantiate()
+	root.add_child(card)
+	card.time = 3.0
+	await _shot("istek_karti")
+	card.free()
+
+	save.data["houses"][id] = {"moved_in": true, "quake_layout": {"heavy": true}}
+	save.data["unlocked"] = ["slide", "disco_ball"]
+	town = load("res://scenes/town.tscn").instantiate()
+	root.add_child(town)
+	await _shot("mahalle_2_bitmis_ev")
+	town.free()
+
+	var hp: Node2D = load("res://scenes/house_play.tscn").instantiate()
+	root.add_child(hp)
+	hp.lights[1] = false
+	hp.party = true
+	hp.slide_t = 0.55
+	await _shot("evde_oyun")
 	quit()
 
 

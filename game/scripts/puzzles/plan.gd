@@ -375,19 +375,7 @@ func _draw_furniture(i: int, px: Rect2) -> void:
 
 
 func _draw_item(type: String, s: float) -> void:
-	var body := Rect2(-s / 2.0, -s * 0.4, s, s * 0.8)
-	draw_rect(body, ROOM_COLORS.get(type, SIMIT))
-	draw_rect(body, INK, false, 4.0)
-	match type:
-		"bedroom":  # yatak: yastık
-			draw_rect(Rect2(-s * 0.4, -s * 0.3, s * 0.3, s * 0.6), CREAM)
-		"kitchen":  # ocak: iki göz
-			draw_circle(Vector2(-s * 0.2, 0), s * 0.13, INK)
-			draw_circle(Vector2(s * 0.2, 0), s * 0.13, INK)
-		"bath":  # küvet: su
-			draw_circle(Vector2.ZERO, s * 0.25, CREAM)
-		_:  # koltuk: minder
-			draw_rect(Rect2(-s * 0.3, -s * 0.1, s * 0.6, s * 0.35), CREAM)
+	Doodles.furniture(self, type, s)
 
 
 func _draw_door() -> void:

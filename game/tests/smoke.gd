@@ -29,6 +29,8 @@ func _run() -> void:
 	_test_electric_scene()
 	_test_quake_logic()
 	_test_quake_scene()
+	_test_house_play()
+	_test_town_and_request()
 	_test_scenes_load()
 
 	_restore_saves(kept)
@@ -345,6 +347,81 @@ func _test_quake_scene() -> void:
 			"deprem sahnesi: damgaya dokununca komşu taşınır")
 	check(save.is_unlocked("slide") and save.is_unlocked("disco_ball"), "deprem sahnesi: ödüller açıldı")
 	q.free()
+
+
+## Deprem testinden sonra çalışır: komşu taşınmış, ödüller açılmış durumda.
+func _test_house_play() -> void:
+	var hp: Node2D = load("res://scenes/house_play.tscn").instantiate()
+	root.add_child(hp)
+	check(hp.rooms == ["bedroom", "kitchen", "bath"] and not hp.heavy, "evde oyun: odalar plan sırasıyla, çatı seçilen çatı")
+	check(hp.has_slide and hp.has_ball and hp.has_ramp and hp.things.size() == 8, "evde oyun: ödüller ve eşyalar yerinde")
+
+	hp._press(hp.bulb_pos(0))
+	hp._release()
+	check(not hp.lights[0] and hp.lights[1], "evde oyun: lamba yalnızca kendi odasını söndürür")
+	hp._press(hp.ball_pos())
+	hp._release()
+	check(hp.party, "evde oyun: disko topu partiyi başlatır")
+
+	var cat: Dictionary = hp.things[6]
+	var neighbor: Dictionary = hp.things[7]
+	hp._press(hp.thing_rect(cat).get_center())
+	hp._release()
+	check(cat["kind"] == "cat" and cat["hop"] > 0.0, "evde oyun: kediye dokununca zıplar")
+	var grab_at: Vector2 = hp.thing_rect(neighbor).get_center()
+	hp._press(grab_at)
+	hp._drag(grab_at + Vector2(-200, -300))
+	check(hp.mode == hp.Mode.DRAG and neighbor["pos"].y < hp.floor_y() - 200.0, "evde oyun: komşu sürüklenir")
+	hp._release()
+	_advance(hp, 1.0)
+	check(is_equal_approx(neighbor["pos"].y, hp.floor_y()), "evde oyun: bırakılan komşu döşemeye iner")
+
+	hp._press((hp.slide_top() + hp.slide_bottom()) / 2.0)
+	hp._release()
+	check(hp.slide_t >= 0.0, "evde oyun: kaydırağa dokununca kayma başlar")
+	_advance(hp, 0.7)
+	check(neighbor["pos"].x > hp.slide_top().x and neighbor["pos"].y < hp.GROUND, "evde oyun: komşu kaydırakta")
+	_advance(hp, 2.0)
+	check(hp.slide_t < 0.0 and neighbor["pos"].distance_to(hp.slide_bottom()) < 20.0
+			and cat["pos"].distance_to(hp.slide_bottom()) < 20.0, "evde oyun: komşu ve kedi aşağıya iner")
+	hp._press(hp.home_pos())
+	check(hp.going_to == Flow.TOWN, "evde oyun: ev düğmesi mahalleye döner")
+	hp.free()
+
+
+func _test_town_and_request() -> void:
+	check(Flow.next_step({}, false) == Flow.PUZZLE_SCENES["plan"], "akış: yeni evde ilk adım Plan")
+	check(Flow.next_step({"plan": true}, false) == Flow.PUZZLE_SCENES["electric"], "akış: Plan'dan sonra Elektrik")
+	check(Flow.next_step({"plan": true, "electric": true, "quake": true}, false) == Flow.HOUSE_PLAY
+			and Flow.next_step({}, true) == Flow.HOUSE_PLAY, "akış: biten ev evde oyuna gider")
+
+	var town: Node2D = load("res://scenes/town.tscn").instantiate()
+	root.add_child(town)
+	town._press(town.plot_pos(0) - Vector2(0, 130))
+	check(town.going_to == Flow.HOUSE_PLAY, "mahalle: bitmiş eve dokununca evde oyun")
+	town.free()
+
+	save.data["houses"][HOUSE] = {"plan": true}
+	town = load("res://scenes/town.tscn").instantiate()
+	root.add_child(town)
+	town._press(town.bubble_pos(0))
+	check(town.going_to == Flow.REQUEST_CARD and house_data.current_id == HOUSE, "mahalle: bekleyen komşuya dokununca istek kartı")
+	town.free()
+	town = load("res://scenes/town.tscn").instantiate()
+	root.add_child(town)
+	town._press(town.parent_pos())
+	check(town.going_to == Flow.PARENT_GATE, "mahalle: kilit düğmesi yetişkin kapısına gider")
+	town.free()
+
+	var card: Node2D = load("res://scenes/request_card.tscn").instantiate()
+	root.add_child(card)
+	check(card.icons == ["bed", "one_floor", "wheelchair"], "istek kartı: istek simgelere çevrilir")
+	check(card.icons_visible() == 0, "istek kartı: simgeler sırayla belirir")
+	_advance(card, 3.0)
+	check(card.icons_visible() == 3, "istek kartı: bütün simgeler belirdi")
+	card._press(card.go_pos())
+	check(card.going_to == Flow.PUZZLE_SCENES["electric"], "istek kartı: yarım kalan evde sıradaki bulmacaya gider")
+	card.free()
 
 
 func _advance(node: Node, seconds: float) -> void:

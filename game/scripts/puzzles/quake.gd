@@ -357,20 +357,7 @@ func _draw_house(dx: float) -> void:
 
 ## Tabanı (0,0)'da ortalanmış çatı. Ağır çatı yüksek, kiremitli ve bacalıdır.
 func _draw_roof(is_heavy: bool, width: float) -> void:
-	var height := width * (0.26 if is_heavy else 0.13)
-	var shape := PackedVector2Array([Vector2(-width / 2.0, 0), Vector2(0, -height), Vector2(width / 2.0, 0)])
-	if is_heavy:
-		var chimney := Rect2(width * 0.2, -height * 0.95, width * 0.09, height * 0.7)
-		draw_rect(chimney, CONCRETE)
-		draw_rect(chimney, INK, false, 6.0)
-	draw_colored_polygon(shape, BRICK if is_heavy else SUNFLOWER)
-	if is_heavy:  # kiremit sıraları
-		for k in range(1, 4):
-			var y := -height * k / 4.0
-			var half := width / 2.0 * (1.0 - k / 4.0)
-			draw_line(Vector2(-half, y), Vector2(half, y), INK, 5.0)
-	shape.append(shape[0])
-	draw_polyline(shape, INK, 7.0)
+	Doodles.roof(self, is_heavy, width)
 
 
 func _draw_roof_button(is_heavy: bool) -> void:
