@@ -69,6 +69,16 @@ func is_puzzle_solved(house_id: String, puzzle: String) -> bool:
 	return bool(data["houses"].get(house_id, {}).get(puzzle, false))
 
 
+## Eve ait serbest bir değer (ör. çocuğun kurduğu plan). Kaydetmez;
+## ardından mark_puzzle_solved ya da save_game çağrılır.
+func set_house_value(house_id: String, key: String, value: Variant) -> void:
+	_house(house_id)[key] = value
+
+
+func get_house_value(house_id: String, key: String, default: Variant = null) -> Variant:
+	return data["houses"].get(house_id, {}).get(key, default)
+
+
 func mark_moved_in(house_id: String, rewards: Array) -> void:
 	_house(house_id)["moved_in"] = true
 	for reward: Variant in rewards:

@@ -11,6 +11,8 @@ const ROOM_TYPES: Array[String] = ["bedroom", "kitchen", "bath", "living"]
 
 var houses: Dictionary = {}
 var errors: Array[String] = []
+## Şu an oynanan ev. Mahalle sahnesi değiştirir; varsayılan ilk evdir.
+var current_id := ""
 
 
 func _ready() -> void:
@@ -41,6 +43,8 @@ func load_all() -> void:
 			for problem in problems:
 				errors.append("%s: %s" % [file_name, problem])
 				push_error(errors[-1])
+	if not houses.has(current_id) and not houses.is_empty():
+		current_id = houses.keys()[0]
 
 
 func ids() -> Array:
