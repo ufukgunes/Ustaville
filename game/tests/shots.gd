@@ -106,6 +106,19 @@ func _run() -> void:
 	hp.party = true
 	hp.slide_t = 0.55
 	await _shot("evde_oyun")
+	hp.free()
+
+	var gate: Control = load("res://scenes/parent_gate.tscn").instantiate()
+	root.add_child(gate)
+	gate.set_process(false)
+	gate.held = 1.3
+	gate.queue_redraw()
+	await _shot("yetiskin_kapisi")
+	gate.free()
+
+	var panel: Control = load("res://scenes/parent_panel.tscn").instantiate()
+	root.add_child(panel)
+	await _shot("ebeveyn_paneli")
 	quit()
 
 

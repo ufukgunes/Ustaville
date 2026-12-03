@@ -31,6 +31,7 @@ func _run() -> void:
 	_test_quake_scene()
 	_test_house_play()
 	_test_town_and_request()
+	_test_parent()
 	_test_scenes_load()
 
 	_restore_saves(kept)
@@ -422,6 +423,43 @@ func _test_town_and_request() -> void:
 	card._press(card.go_pos())
 	check(card.going_to == Flow.PUZZLE_SCENES["electric"], "istek kartı: yarım kalan evde sıradaki bulmacaya gider")
 	card.free()
+
+
+func _test_parent() -> void:
+	var gate: Control = load("res://scenes/parent_gate.tscn").instantiate()
+	root.add_child(gate)
+	gate.touches = {0: true, 1: true}
+	_advance(gate, 3.0)
+	check(gate.going_to == "", "yetişkin kapısı: iki parmak açmaz")
+	gate.touches[2] = true
+	_advance(gate, 1.5)
+	check(gate.going_to == "", "yetişkin kapısı: 2 saniyeden kısa basış açmaz")
+	_advance(gate, 0.6)
+	check(gate.going_to == gate.PANEL, "yetişkin kapısı: 3 parmak 2 saniye paneli açar")
+	gate.free()
+
+	save.data["houses"][HOUSE] = {"plan": true}
+	var panel: Control = load("res://scenes/parent_panel.tscn").instantiate()
+	root.add_child(panel)
+	var lines: Array[String] = panel.progress_lines()
+	check(lines.size() == 1 and lines[0].contains("Plan ✓") and lines[0].contains("Elektrik –"), "ebeveyn paneli: çözülen bulmacalar listelenir")
+	panel.cycle_age()
+	var plan: Node2D = load("res://scenes/puzzles/plan.tscn").instantiate()
+	root.add_child(plan)
+	check(save.data["age_group"] == "8-10" and plan.show_numbers, "ebeveyn paneli: 8-10 yaşta Plan sayıları gösterir")
+	plan.free()
+	panel.cycle_age()
+	check(save.data["age_group"] == "6-7", "ebeveyn paneli: yaş grubu geri döner")
+	panel.toggle_quake()
+	check(save.data["settings"]["hide_quake"] == true, "ebeveyn paneli: Deprem Masası gizlenir")
+	panel.reset_progress()
+	check(save.is_puzzle_solved(HOUSE, "plan") and panel.reset_armed, "ebeveyn paneli: sıfırlama ilk basışta onay ister")
+	panel.reset_progress()
+	check(save.data["houses"].is_empty() and save.data["settings"]["hide_quake"] == true, "ebeveyn paneli: sıfırlama ilerlemeyi siler, ayarları korur")
+	panel.toggle_quake()
+	panel.go_town()
+	check(panel.going_to == Flow.TOWN, "ebeveyn paneli: mahalleye döner")
+	panel.free()
 
 
 func _advance(node: Node, seconds: float) -> void:

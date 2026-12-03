@@ -1,8 +1,6 @@
 [gd_scene load_steps=2 format=3]
 
-[ext_resource type="Script" path="res://scripts/scene_stub.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/parent_panel.gd" id="1"]
 
-[node name="ParentPanel" type="Node2D"]
+[node name="ParentPanel" type="Control"]
 script = ExtResource("1")
-title = "parent_panel"
-next_scene = "res://scenes/town.tscn"

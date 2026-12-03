@@ -4,6 +4,9 @@ square. Both beams are the same olive green. A round concrete grey bolt plate si
 at the center where they cross and one at each of the four beam ends. There is no
 outer frame and no border: only the X and the five bolts, with the background
 showing through between the beams. No shadows.
+There is no square, no panel, no plate and no lighter area behind the X: the four
+triangular gaps between the beams are exactly the same flat magenta as the rest of
+the background.
 
 Flat front view, strictly no perspective.
 Only this one object in the picture: no color swatches, no palette samples, no extra shapes, nothing else.

@@ -60,6 +60,13 @@ func save_game() -> bool:
 	return true
 
 
+## Evleri ve ödülleri siler; yaş grubu ve ebeveyn ayarları kalır.
+func reset_progress() -> void:
+	data["houses"] = {}
+	data["unlocked"] = []
+	save_game()
+
+
 func mark_puzzle_solved(house_id: String, puzzle: String) -> void:
 	_house(house_id)[puzzle] = true
 	save_game()
