@@ -19,6 +19,17 @@ const ROOM_COLORS := {
 }
 
 
+static var _textures: Dictionary = {}
+
+
+## res://assets/<ad>.png dokusu. Dokular burada saklanır: çizim komutu yalnızca
+## kimliği tuttuğu için, referansı bırakılan doku ekrana gelmeden silinir.
+static func tex(name: String) -> Texture2D:
+	if not _textures.has(name):
+		_textures[name] = load("res://assets/%s.png" % name)
+	return _textures[name]
+
+
 ## Onaylı görseli, alt-ortası `feet` noktasına gelecek ve `height` yüksekliğinde
 ## olacak şekilde çizer. Çizilen dikdörtgeni döndürür (dokunma alanı için).
 static func sprite(canvas: CanvasItem, texture: Texture2D, feet: Vector2, height: float) -> Rect2:
@@ -45,23 +56,15 @@ static func furniture(canvas: CanvasItem, type: String, s: float) -> void:
 			canvas.draw_rect(Rect2(-s * 0.3, -s * 0.1, s * 0.6, s * 0.35), CREAM)
 
 
-## Tabanı (0,0)'da ortalanmış çatı. Ağır çatı yüksek, kiremitli ve bacalıdır.
+## Tabanı (0,0)'da ortalanmış çatı; yüksekliği görselin oranından gelir.
 static func roof(canvas: CanvasItem, heavy: bool, width: float) -> void:
-	var height := width * (0.26 if heavy else 0.13)
-	var shape := PackedVector2Array([Vector2(-width / 2.0, 0), Vector2(0, -height), Vector2(width / 2.0, 0)])
-	if heavy:
-		var chimney := Rect2(width * 0.2, -height * 0.95, width * 0.09, height * 0.7)
-		canvas.draw_rect(chimney, CONCRETE)
-		canvas.draw_rect(chimney, INK, false, 6.0)
-	canvas.draw_colored_polygon(shape, BRICK if heavy else SUNFLOWER)
-	if heavy:  # kiremit sıraları
-		for k in range(1, 4):
-			var y := -height * k / 4.0
-			var half := width / 2.0 * (1.0 - k / 4.0)
-			canvas.draw_line(Vector2(-half, y), Vector2(half, y), INK, 5.0)
-	shape.append(shape[0])
-	canvas.draw_polyline(shape, INK, 7.0)
+	canvas.draw_texture_rect(tex("roof_heavy" if heavy else "roof_light"),
+			Rect2(-width / 2.0, -roof_height(heavy, width), width, roof_height(heavy, width)), false)
 
+
+static func roof_height(heavy: bool, width: float) -> float:
+	var texture := tex("roof_heavy" if heavy else "roof_light")
+	return width * texture.get_height() / texture.get_width()
 
 ## Yuvarlak düğme zemini; `icon` çizimi çağıran tarafa kalır.
 static func button(canvas: CanvasItem, pos: Vector2, radius: float, color: Color) -> void:
@@ -70,40 +73,19 @@ static func button(canvas: CanvasItem, pos: Vector2, radius: float, color: Color
 	canvas.draw_arc(pos, radius, 0.0, TAU, 40, INK, 6.0)
 
 
-## Komşunun kedisi. Kızınca tüyleri kabarır ve titrer.
+## Komşunun kedisi; `c` gövdesinin ortasıdır. Kızınca tüyleri kabarır ve titrer.
 static func cat(canvas: CanvasItem, c: Vector2, angry: bool, time: float) -> void:
 	if angry:
-		c.x += sin(time * 40.0) * 4.0
-		for k in 10:
-			var dir := Vector2.from_angle(k * TAU / 10.0)
-			canvas.draw_line(c + dir * 38.0, c + dir * 54.0, SIMIT.darkened(0.2), 6.0)
-	canvas.draw_colored_polygon([c + Vector2(-34, -18), c + Vector2(-26, -52), c + Vector2(-6, -30)], SIMIT)
-	canvas.draw_colored_polygon([c + Vector2(34, -18), c + Vector2(26, -52), c + Vector2(6, -30)], SIMIT)
-	canvas.draw_circle(c, 38.0, SIMIT)
-	canvas.draw_arc(c, 38.0, 0.0, TAU, 32, INK, 5.0)
-	canvas.draw_circle(c + Vector2(-13, -4), 5.0, INK)
-	canvas.draw_circle(c + Vector2(13, -4), 5.0, INK)
-	if angry:
-		canvas.draw_line(c + Vector2(-24, -20), c + Vector2(-6, -12), INK, 5.0)
-		canvas.draw_line(c + Vector2(24, -20), c + Vector2(6, -12), INK, 5.0)
-		canvas.draw_arc(c + Vector2(0, 22), 9.0, PI, TAU, 12, INK, 4.0)
-	else:
-		canvas.draw_arc(c + Vector2(0, 8), 9.0, 0.0, PI, 12, INK, 4.0)
+		c.x += sin(time * 40.0) * 5.0
+		for k in 14:
+			var dir := Vector2.from_angle(k * TAU / 14.0)
+			canvas.draw_line(c + dir * 48.0, c + dir * (72.0 + 8.0 * sin(time * 30.0 + k)), SIMIT.darkened(0.2), 7.0)
+	sprite(canvas, tex("cat"), c + Vector2(0, 52), 116.0 if angry else 104.0)
 
-
-## Çırağın "Ben yapayım mı?" düğmesi: zıplayan yüz, yamuk kask.
+## Çırağın "Ben yapayım mı?" düğmesi: parlayan zeminde zıplayan çırak.
 static func helper(canvas: CanvasItem, pos: Vector2, time: float) -> void:
-	var p := pos - Vector2(0, absf(sin(time * 4.0)) * 24.0)
-	canvas.draw_circle(p, 72.0, CREAM)
-	canvas.draw_arc(p, 72.0, 0.0, TAU, 40, INK, 6.0)
-	canvas.draw_circle(p + Vector2(-22, 0), 7.0, INK)
-	canvas.draw_circle(p + Vector2(22, 0), 7.0, INK)
-	canvas.draw_arc(p + Vector2(0, 18), 22.0, 0.2, PI - 0.2, 16, INK, 5.0)
-	canvas.draw_set_transform(p + Vector2(10, -58), 0.35, Vector2.ONE)
-	canvas.draw_rect(Rect2(-62, -34, 124, 44), TOMATO)
-	canvas.draw_rect(Rect2(-62, -34, 124, 44), INK, false, 6.0)
-	canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-
+	canvas.draw_circle(pos, HELPER_RADIUS, Color(SUNFLOWER, 0.45 + 0.2 * sin(time * 5.0)))
+	sprite(canvas, tex("cirak"), pos + Vector2(0, 120.0 - absf(sin(time * 4.0)) * 24.0), 240.0)
 
 ## Zararsız kıvılcım: `t` 0'dan 1'e giderken büyüyüp söner.
 static func spark(canvas: CanvasItem, pos: Vector2, t: float) -> void:

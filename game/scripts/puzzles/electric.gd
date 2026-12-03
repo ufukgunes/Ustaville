@@ -336,21 +336,13 @@ func _draw() -> void:
 func _draw_piece(c: Vector2, piece: Dictionary, flow: int) -> void:
 	match piece["type"]:
 		"battery":
-			var s := 1.0 + 0.04 * sin(time * 4.0)  # "bana dokun" nabzı
-			var body := Rect2(c - Vector2(58, 40) * s, Vector2(116, 80) * s)
-			draw_rect(body, SUNFLOWER)
-			draw_rect(Rect2(body.position + Vector2(42, 0) * s, Vector2(32, 80) * s), PLUM)
-			draw_rect(body, INK, false, 6.0)
-			draw_rect(Rect2(c + Vector2(58 * s, -14), Vector2(12, 28)), CONCRETE)
+			var height := 76.0 * (1.0 + 0.05 * sin(time * 4.0))  # "bana dokun" nabzı
+			Doodles.sprite(self, Doodles.tex("battery"), c + Vector2(0, height / 2.0), height)
 		"bulb":
-			var on := flow >= 0
-			if on:
-				for k in 8:
-					var dir := Vector2.from_angle(k * TAU / 8.0 + time)
-					draw_line(c + dir * 56.0, c + dir * 72.0, SUNFLOWER, 8.0)
-			draw_rect(Rect2(c + Vector2(-18, 30), Vector2(36, 26)), CONCRETE)
-			draw_circle(c, 44.0, SUNFLOWER if on else CREAM)
-			draw_arc(c, 44.0, 0.0, TAU, 32, INK, 6.0)
+			if flow >= 0:
+				Doodles.sprite(self, Doodles.tex("bulb_on"), c + Vector2(0, 74), 150.0)
+			else:
+				Doodles.sprite(self, Doodles.tex("bulb_off"), c + Vector2(0, 68), 130.0)
 		_:
 			_draw_wire(c, piece, flow)
 
@@ -402,13 +394,9 @@ func _draw_tray() -> void:
 
 func _draw_ball() -> void:
 	var p := ball_pos()
-	draw_line(Vector2(p.x, -20.0), p, CONCRETE, 8.0)
-	draw_circle(p, 86.0, INK)
-	for i in 5:
-		for j in 5:
-			var q := Vector2(i - 2, j - 2) * 30.0
-			if q.length() < 76.0:
-				var shade := PARTY[(i + j * 2 + int(time * 5.0)) % PARTY.size()] if all_lit else CONCRETE
-				draw_rect(Rect2(p + q - Vector2(12, 12), Vector2(24, 24)), shade)
+	draw_line(Vector2(p.x, -20.0), p - Vector2(0, 110), CONCRETE, 8.0)
+	draw_set_transform(p, sin(time * 3.0) * 0.12 if all_lit else 0.0, Vector2.ONE)
+	Doodles.sprite(self, Doodles.tex("disco_ball"), Vector2(0, 120), 240.0)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if ball_t >= 1.0:  # "bana dokun" halkası
-		draw_arc(p, 98.0 + 6.0 * sin(time * 5.0), 0.0, TAU, 40, SUNFLOWER, 6.0)
+		draw_arc(p + Vector2(0, 20), 104.0 + 6.0 * sin(time * 5.0), 0.0, TAU, 40, SUNFLOWER, 8.0)

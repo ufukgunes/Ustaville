@@ -24,6 +24,7 @@ static func default_data() -> Dictionary:
 		"age_group": "6-7",
 		"houses": {},
 		"unlocked": [],
+		"free_build": [],
 		"settings": {"hide_quake": false},
 	}
 

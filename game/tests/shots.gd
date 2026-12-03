@@ -119,6 +119,18 @@ func _run() -> void:
 	var panel: Control = load("res://scenes/parent_panel.tscn").instantiate()
 	root.add_child(panel)
 	await _shot("ebeveyn_paneli")
+	panel.free()
+
+	save.data["free_build"] = [
+		{"type": "wall_brick", "x": 800, "y": 820}, {"type": "wall_window", "x": 960, "y": 820},
+		{"type": "wall_brick", "x": 1120, "y": 820}, {"type": "door", "x": 800, "y": 820},
+		{"type": "wall_window", "x": 880, "y": 660}, {"type": "wall_window", "x": 1040, "y": 660},
+		{"type": "roof_heavy", "x": 960, "y": 500}, {"type": "ramp", "x": 560, "y": 820},
+		{"type": "disco_ball", "x": 1360, "y": 500},
+	]
+	var fb: Node2D = load("res://scenes/free_build.tscn").instantiate()
+	root.add_child(fb)
+	await _shot("serbest_mod")
 	quit()
 
 

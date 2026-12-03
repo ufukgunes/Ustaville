@@ -32,6 +32,7 @@ func _run() -> void:
 	_test_house_play()
 	_test_town_and_request()
 	_test_parent()
+	_test_free_build()
 	_test_scenes_load()
 
 	_restore_saves(kept)
@@ -460,6 +461,34 @@ func _test_parent() -> void:
 	panel.go_town()
 	check(panel.going_to == Flow.TOWN, "ebeveyn paneli: mahalleye döner")
 	panel.free()
+
+
+func _test_free_build() -> void:
+	var fb: Node2D = load("res://scenes/free_build.tscn").instantiate()
+	root.add_child(fb)
+	check(fb.types.size() == 8 and fb.pieces.is_empty(), "serbest mod: ödül açılmadan 8 parça, boş arsa")
+	fb._press(fb.slot_pos(0))
+	fb._drag(Vector2(500, 700) - fb.grab)
+	fb._release()
+	check(fb.pieces.size() == 1 and fb.pieces[0]["pos"] == Vector2(480, 660), "serbest mod: parça ızgaraya oturur")
+	fb._press(fb.slot_pos(0))
+	fb._drag(Vector2(640, 800) - fb.grab)
+	fb._release()
+	check(fb.pieces.size() == 2 and save.data["free_build"].size() == 2, "serbest mod: parçalar sınırsız ve kaydedilir")
+	fb.free()
+
+	save.data["unlocked"] = ["disco_ball"]
+	fb = load("res://scenes/free_build.tscn").instantiate()
+	root.add_child(fb)
+	check(fb.pieces.size() == 2 and fb.types.has("disco_ball"), "serbest mod: kayıt geri gelir, ödül parçası tepside")
+	var center: Vector2 = fb.piece_rect(fb.pieces[1]).get_center()
+	fb._press(center)
+	fb._drag(Vector2(center.x, 1000))
+	fb._release()
+	check(fb.pieces.size() == 1 and save.data["free_build"].size() == 1, "serbest mod: tepsiye bırakılan parça silinir")
+	fb._press(fb.home_pos())
+	check(fb.going_to == Flow.TOWN, "serbest mod: ev düğmesi mahalleye döner")
+	fb.free()
 
 
 func _advance(node: Node, seconds: float) -> void:

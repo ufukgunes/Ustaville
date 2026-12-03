@@ -10,7 +10,7 @@ extends Node2D
 ## Odalar çocuğun Plan bulmacasında kurduğu sırayla dizilir; çatı Deprem
 ## Masası'nda seçtiği çatıdır.
 
-const ROOM := Vector2(400.0, 340.0)
+const ROOM := Vector2(330.0, 300.0)
 const GROUND := 900.0
 const DRAG_THRESHOLD := 30.0
 const GRAVITY := 1400.0
@@ -83,7 +83,7 @@ func _ready() -> void:
 	for i in rooms.size():
 		var r := room_rect(i)
 		for k in 2:
-			things.append({"kind": "furniture", "type": rooms[i], "pos": Vector2(r.position.x + 110.0 + k * 170.0, floor_y()), "hop": 0.0})
+			things.append({"kind": "furniture", "type": rooms[i], "pos": Vector2(r.position.x + r.size.x * (0.3 + k * 0.4), floor_y()), "hop": 0.0})
 	things.append({"kind": "cat", "type": "", "pos": Vector2(room_rect(0).get_center().x, floor_y()), "hop": 0.0})
 	things.append({"kind": "neighbor", "type": "", "pos": Vector2(room_rect(rooms.size() - 1).get_center().x, floor_y()), "hop": 0.0})
 
@@ -196,7 +196,7 @@ func rest_y(x: float) -> float:
 
 
 func bulb_pos(i: int) -> Vector2:
-	return Vector2(room_rect(i).get_center().x, room_rect(i).position.y + 80.0)
+	return Vector2(room_rect(i).get_center().x, room_rect(i).position.y + 70.0)
 
 
 func ball_pos() -> Vector2:
@@ -261,7 +261,7 @@ func _draw() -> void:
 		var r := room_rect(i)
 		draw_rect(r, CREAM)
 		draw_rect(Rect2(r.position.x, floor_y(), r.size.x, 14.0), Doodles.SIMIT)
-		Doodles.sprite(self, bulb_on if lights[i] else bulb_off, bulb_pos(i) + Vector2(0, 55), 110.0)
+		Doodles.sprite(self, bulb_on if lights[i] else bulb_off, bulb_pos(i) + Vector2(0, 50), 100.0)
 	for thing in things:
 		_draw_thing(thing)
 	for i in rooms.size():
@@ -298,7 +298,7 @@ func _draw_thing(thing: Dictionary) -> void:
 		"neighbor":
 			Doodles.sprite(self, neighbor_tex, p, 290.0)
 		"cat":
-			Doodles.cat(self, p - Vector2(0, 40), false, time)
+			Doodles.cat(self, p - Vector2(0, 52), false, time)
 		_:
 			draw_set_transform(p - Vector2(0, 48), 0.0, Vector2.ONE)
 			Doodles.furniture(self, thing["type"], 120.0)

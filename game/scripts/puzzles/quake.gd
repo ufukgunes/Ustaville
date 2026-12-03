@@ -11,10 +11,14 @@ extends Node2D
 ## Sonuç QuakeLogic'ten gelir (deterministik); buradaki sallanma ve çökme yalnızca
 ## o sonuca göre oynatılan animasyondur. Çizimler geçicidir.
 
-const BAY := Vector2(260.0, 280.0)
-const PLATFORM_Y := 800.0
+const BAY := Vector2(220.0, 220.0)
+const PLATFORM_Y := 655.0
+const TABLE_WIDTH := 800.0
+## Masa görselinde tabla + yayların bittiği yer ve düğmenin merkezi (oran olarak).
+const TABLE_SPLIT := 0.5
+const TABLE_BUTTON := Vector2(0.254, 0.755)
 const SIDE := 760.0  # tepsi ve çatı düğmelerinin ortadan uzaklığı
-const BUTTON_RADIUS := 66.0
+const BUTTON_RADIUS := 70.0
 const TRAY_RADIUS := 75.0
 const ROOF_RADIUS := 95.0
 const STAMP_RADIUS := 130.0
@@ -238,8 +242,16 @@ func roof_pos(is_heavy: bool) -> Vector2:
 	return Vector2(center_x() + SIDE, 560.0 if is_heavy else 330.0)
 
 
+## Masa görselinin ekrandaki yeri: tablanın üstü PLATFORM_Y'dedir.
+func table_rect() -> Rect2:
+	var table := Doodles.tex("quake_table")
+	var height := TABLE_WIDTH * table.get_height() / table.get_width()
+	return Rect2(center_x() - TABLE_WIDTH / 2.0, PLATFORM_Y, TABLE_WIDTH, height)
+
+
 func button_pos() -> Vector2:
-	return Vector2(center_x(), PLATFORM_Y + 178.0)
+	var rect := table_rect()
+	return rect.position + TABLE_BUTTON * rect.size
 
 
 func stamp_pos() -> Vector2:
@@ -266,19 +278,17 @@ func _draw() -> void:
 	var cx := center_x()
 	var dx := shake_offset()
 
-	# Masa: gövde sabit, tabla ve yaylar sallanır.
-	draw_rect(Rect2(cx - 520.0, PLATFORM_Y + 96.0, 1040.0, 170.0), PLUM)
-	draw_rect(Rect2(cx - 520.0, PLATFORM_Y + 96.0, 1040.0, 170.0), INK, false, 8.0)
-	for k in 4:
-		var sx := cx - 390.0 + k * 260.0
-		var points := PackedVector2Array()
-		for j in 7:
-			points.append(Vector2(sx + dx * (1.0 - j / 6.0) + (36.0 if j % 2 == 0 else -36.0), PLATFORM_Y + 36.0 + j * 10.0))
-		draw_polyline(points, CONCRETE, 12.0)
-	draw_rect(Rect2(cx - 560.0 + dx, PLATFORM_Y, 1120.0, 36.0), SIMIT)
-	draw_rect(Rect2(cx - 560.0 + dx, PLATFORM_Y, 1120.0, 36.0), INK, false, 8.0)
+	# Masa: gövde sabit; tabla ve yaylar (görselin üst yarısı) sallanır.
+	var table := Doodles.tex("quake_table")
+	var rect := table_rect()
+	var src := Vector2(table.get_width(), table.get_height())
+	draw_texture_rect_region(table,
+			Rect2(rect.position.x, rect.position.y + rect.size.y * TABLE_SPLIT, rect.size.x, rect.size.y * (1.0 - TABLE_SPLIT)),
+			Rect2(0.0, src.y * TABLE_SPLIT, src.x, src.y * (1.0 - TABLE_SPLIT)))
+	draw_texture_rect_region(table,
+			Rect2(rect.position.x + dx, rect.position.y, rect.size.x, rect.size.y * TABLE_SPLIT),
+			Rect2(0.0, 0.0, src.x, src.y * TABLE_SPLIT))
 	_draw_button()
-
 	_draw_house(dx)
 	_draw_tray()
 	for is_heavy: bool in [false, true]:
@@ -295,20 +305,20 @@ func _draw() -> void:
 		_draw_stamp()
 
 
+## Düğme masa görselinin parçasıdır; burada yalnızca "bana bas" halkası ve
+## sallama ilerledikçe sırayla yanan şiddet lambaları çizilir.
 func _draw_button() -> void:
 	var p := button_pos()
-	var pressed := mode == Mode.SHAKING or mode == Mode.COLLAPSE
-	var r := BUTTON_RADIUS * (0.9 if pressed else 1.0 + 0.05 * sin(time * 4.0))
-	draw_circle(p + Vector2(0, 8), r, INK)
-	draw_circle(p, r, TOMATO.darkened(0.2) if pressed else TOMATO)
-	draw_arc(p, r, 0.0, TAU, 40, INK, 6.0)
-	# Şiddet lambaları: sallama ilerledikçe sırayla yanar.
+	if mode == Mode.IDLE:
+		draw_arc(p, BUTTON_RADIUS + 6.0 * sin(time * 4.0), 0.0, TAU, 40, SUNFLOWER, 8.0)
+	elif mode == Mode.SHAKING or mode == Mode.COLLAPSE:
+		draw_circle(p, BUTTON_RADIUS * 0.72, Color(INK, 0.3))  # basılı
+	var rect := table_rect()
 	for level in levels:
 		var lit := mode == Mode.SHAKING and t >= level * LEVEL_SECONDS
-		var lp := p + Vector2(150.0 + level * 70.0, 0.0)
-		draw_circle(lp, 22.0 + level * 5.0, SUNFLOWER if lit else PLUM.darkened(0.4))
-		draw_arc(lp, 22.0 + level * 5.0, 0.0, TAU, 24, INK, 5.0)
-
+		var lp := rect.position + Vector2(0.44 + level * 0.09, 0.9) * rect.size
+		draw_circle(lp, 14.0 + level * 3.0, SUNFLOWER if lit else PLUM.darkened(0.4))
+		draw_arc(lp, 14.0 + level * 3.0, 0.0, TAU, 24, INK, 4.0)
 
 func _draw_house(dx: float) -> void:
 	var n := braces.size()
@@ -334,7 +344,7 @@ func _draw_house(dx: float) -> void:
 		var local := Rect2(r.position - pivot, r.size)
 		draw_rect(local, CREAM)
 		if braces[i]:
-			_draw_brace(local.get_center(), minf(BAY.x, BAY.y) - 50.0, sin(i * 5.1) * 0.12 if sloppy else 0.0)
+			_draw_brace(local.get_center(), minf(BAY.x, BAY.y) - 56.0, sin(i * 5.1) * 0.12 if sloppy else 0.0)
 			draw_set_transform(pivot, angle, Vector2.ONE)
 		draw_rect(local, BRICK, false, 22.0)
 		draw_rect(local.grow(11.0), INK, false, 6.0)
@@ -368,7 +378,7 @@ func _draw_roof_button(is_heavy: bool) -> void:
 		draw_arc(p, ROOF_RADIUS, 0.0, TAU, 40, INK, 6.0)
 	if hint.get("roof") == "light" and not is_heavy:
 		draw_arc(p, ROOF_RADIUS + 10.0 + 6.0 * sin(time * 6.0), 0.0, TAU, 40, SUNFLOWER, 10.0)
-	draw_set_transform(p + Vector2(0, 30.0 if is_heavy else 12.0), 0.0, Vector2.ONE)
+	draw_set_transform(p + Vector2(0, Doodles.roof_height(is_heavy, 150.0) / 2.0), 0.0, Vector2.ONE)
 	_draw_roof(is_heavy, 150.0)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
