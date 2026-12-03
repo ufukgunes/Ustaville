@@ -1,0 +1,4 @@
+.env
+art/raw/
+__pycache__/
+game/.godot/
