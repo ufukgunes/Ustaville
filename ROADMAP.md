@@ -13,7 +13,7 @@
 - [x] **Aşama 3 (P2): Bellek Yönetimi ve Temizlik** — *Büyük ölçüde.* Sızıntının kaynağı dokular değil, test bitince hâlâ çalan sesti. Uyarı artık seyrek (~8 çalıştırmada 1); kalanı motorun kapanışındaki ses yarışı, oyunu etkilemez.
 - [ ] **Aşama 4 (P2): Ses & Atmosfer** — *Yapılmadı.* Müzik dosyası olmadığı için BGM kodu ve ebeveyn panelindeki "Müzik" düğmesi kaldırıldı (bkz. §4). Çırağın sesli gelişi (`apprentice_hey`) bu yol haritasından önce zaten vardı.
 - [ ] **Aşama 5 (P3): Ebeveyn Paneli & Erişilebilirlik** — *Kısmen.* Panel teması yapıldı. 2 parmak kapı toleransı **yapılmadı** (`FINGERS := 3`) ve karar bekliyor: 2 parmağı çocuklar da kolayca yapar, kapının amacı zayıflar.
-- [ ] **Aşama 6 (P3): Yeni İçerik — 3. Ev** — *Görsel onayı bekliyor.* Mucit komşu: prompt yazıldı, 2 ham aday üretildi, ev verisi `data/drafts/house_003_mucit.json` olarak hazır ve doğrulandı (bkz. §6).
+- [x] **Aşama 6 (P3): Yeni İçerik — 3. Ev** — *Tamamlandı.* Mucit komşu oyunda: görsel onaylandı ve temizlendi, `data/houses/house_003_mucit.json` yükleniyor, smoke testi üç evi bekliyor (bkz. §6). Çocuklarla henüz oynanmadı.
 - [x] **Aşama 7 (P3): Geliştirici Araçları** (`tools/export.ps1` Godot yolu esnekliği) — *Tamamlandı*
 
 ---
@@ -76,12 +76,12 @@
 - **Hedef Dosyalar:** `data/houses/house_003_*.json`, `game/tests/smoke.gd`.
 - **Uygulama:** Yeni komşu ve istek kartı verisi oluşturulacak, çırağın üç bulmacayı da çözebildiği `validate()` ile doğrulanacak.
 - **Doğrulama:** `smoke.gd` tüm evlerin yüklenmesini ve tamamlanabilmesini doğrulayacaktır.
-- **Durum (taslak hazır, görsel onayı bekliyor):**
-  - Komşu: mucit (`art/prompts/characters/komsu_mucit.md`). Ham adaylar `art/raw/characters/komsu_mucit_*.png`; önerilen `_0` (saçta kopuk kıvrım daha az). Ayak altındaki mor gölge temizlikte silinmeli.
-  - Veri: `data/drafts/house_003_mucit.json` — oyun okumaz. Tek kat, 4 oda (oturma 8, mutfak 4, yatak 6, banyo 3); elektrik 7x4, 4 lamba; deprem 4 şiddet, 3 destek. Hafif çatı 3 destekle ayakta kalır, ağır çatı kalamaz: çocuğun asıl kararı çatı seçimi.
+- **Durum (tamamlandı):**
+  - Komşu: mucit (`art/prompts/characters/komsu_mucit.md`). `_0` adayı onaylandı (`art/refs/komsu_mucit.png`); temizlikte ayak altındaki mor gölge de gitti.
+  - Veri: `data/houses/house_003_mucit.json`. Tek kat, 4 oda (oturma 8, mutfak 4, yatak 6, banyo 3); elektrik 7x4, 4 lamba; deprem 4 şiddet, 3 destek. Hafif çatı 3 destekle ayakta kalır, ağır çatı kalamaz: çocuğun asıl kararı çatı seçimi.
   - Neden tek kat: iki katlı evde zemin kat iki kat yük taşır; iki bölmeli katın dayanımı en fazla 5 olduğundan 4. şiddette hiçbir yerleşim ayakta kalamıyor (`validate()` reddetti).
-  - Geçici komşu görseliyle bütün sahneler denendi; ekrana sığıyor.
-- **Kalan adımlar:** aday onayı → `gen.ps1 approve ... komsu_mucit --character` → `gen.ps1 cutout` → `game/assets/komsu_mucit.png` → JSON'u `data/houses/`'a taşı → smoke testi ve `shots.gd`.
+  - Gerçek görselle bütün sahneler (mahalle, istek kartı, üç bulmaca, evde oyun) ekran görüntüsüyle kontrol edildi; ekrana sığıyor.
+- **Not:** Evde oyun sahnesindeki kedi isteğe bağlı değil, her evde var (oyunun ortak kedisi). Bir komşu kedisiz ev isterse bu ayrıca ele alınmalı.
 
 ---
 
