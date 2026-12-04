@@ -11,8 +11,8 @@
 - [x] **Aşama 1 (P1): Performans & Pil Optimizasyonu** — *Tamamlandı.* Koşullu `queue_redraw()` + `low_processor_mode` açık; durgun ekranda kare üretilmez. Masaüstünde ölçüldü (bkz. §1). Telefonda akıcılık henüz denenmedi.
 - [x] **Aşama 2 (P1): Güvenli Alan Desteği (Safe Area)** — *Tamamlandı* (`Doodles.safe_margins()`, yalnızca mobilde; gerçek çentikli cihazda henüz denenmedi).
 - [x] **Aşama 3 (P2): Bellek Yönetimi ve Temizlik** — *Büyük ölçüde.* Sızıntının kaynağı dokular değil, test bitince hâlâ çalan sesti. Uyarı artık seyrek (~8 çalıştırmada 1); kalanı motorun kapanışındaki ses yarışı, oyunu etkilemez.
-- [ ] **Aşama 4 (P2): Ses & Atmosfer** — *Yapılmadı.* Müzik dosyası olmadığı için BGM kodu ve ebeveyn panelindeki "Müzik" düğmesi kaldırıldı (bkz. §4). Çırağın sesli gelişi (`apprentice_hey`) bu yol haritasından önce zaten vardı.
-- [ ] **Aşama 5 (P3): Ebeveyn Paneli & Erişilebilirlik** — *Kısmen.* Panel teması yapıldı. 2 parmak kapı toleransı **yapılmadı** (`FINGERS := 3`) ve karar bekliyor: 2 parmağı çocuklar da kolayca yapar, kapının amacı zayıflar.
+- [x] **Aşama 4 (P2): Ses & Atmosfer** — *Tamamlandı (geçici müzikle).* `tools/make_sfx.py` döngülü `bgm.wav` sentezler; müzik mahallede başlar, sahne değişince kesilmez, ebeveyn panelinden kapatılır (bkz. §4). Müziğin kulağa nasıl geldiği henüz bir insan tarafından dinlenmedi. Çırağın sesli gelişi (`apprentice_hey`) zaten vardı.
+- [x] **Aşama 5 (P3): Ebeveyn Paneli & Erişilebilirlik** — *Tamamlandı.* Panel teması yapıldı. 2 parmak seçeneği **bilerek yapılmadı**: 2 parmağı çocuklar da kolayca yapar, kapı 3 parmakta kalır (kullanıcı onayı, 2026-12-04).
 - [x] **Aşama 6 (P3): Yeni İçerik — 3. Ev** — *Tamamlandı.* Mucit komşu oyunda: görsel onaylandı ve temizlendi, `data/houses/house_003_mucit.json` yükleniyor, smoke testi üç evi bekliyor (bkz. §6). Çocuklarla henüz oynanmadı.
 - [x] **Aşama 7 (P3): Geliştirici Araçları** (`tools/export.ps1` Godot yolu esnekliği) — *Tamamlandı*
 
@@ -56,7 +56,12 @@
   - `Sfx` içine döngüsel BGM desteği ve ebeveyn ayarlarında `mute_bgm` opsiyonu.
   - Çırak teklif verdiğinde `apprentice_hey.wav` çalınması ve animasyonla belirmesi.
 - **Doğrulama:** `smoke.gd` testlerinde kayıt ve ayar testleri korunmalı, ses çağrıları test edilmelidir.
-- **Durum:** İlk denemede BGM kodu ve paneldeki "Müzik" düğmesi eklendi, ama `play_bgm()` hiçbir yerden çağrılmıyordu, müzik dosyası yoktu ve döngü ayarı yapılmamıştı. Düğme ebeveyne hiçbir şey yapmayan bir seçenek sunduğu için kaldırıldı. Yeniden yapılacaksa sıra: önce döngüye uygun bir `game/audio/bgm.ogg` (import'ta loop açık) → `town.gd` ve sahnelerden `Sfx.play_bgm()` çağrısı → sonra panel düğmesi ve `mute_bgm` ayarı.
+- **Durum:** İlk denemede BGM kodu ve paneldeki "Müzik" düğmesi eklendi, ama `play_bgm()` hiçbir yerden çağrılmıyordu, müzik dosyası yoktu ve döngü ayarı yapılmamıştı. Düğme ebeveyne hiçbir şey yapmayan bir seçenek sunduğu için kaldırıldı. İkinci denemede bu sırayla yapıldı:
+  - `tools/make_sfx.py` → `game/audio/bgm.wav` (18 sn, C–Am–F–G, marimbaya benzer; import'ta `edit/loop_mode=2`). Gerçek müzik hazır olunca aynı adla konur (`bgm.ogg` de olur; import'ta döngüyü açmayı unutma).
+  - `town.gd` `_ready`'de `Sfx.play_bgm()`; Sfx autoload olduğu için müzik sahneler arasında sürer. Ses -20 dB, efektler -8 dB.
+  - Panelde "Müzik: açık/kapalı" (`settings.mute_bgm`); kapatınca hemen susar.
+  - Smoke testi bunların hepsini ve müziğin döngüde çaldığını denetler.
+- **Kalan iş:** Müziği biri dinlemeli (ton, ses seviyesi, döngü noktası). Deprem sırasında müziğin kısılması düşünülebilir.
 
 ---
 
@@ -67,7 +72,7 @@
   - Ebeveyn paneline Ustaville paletine (Krem, Simit, Zeytin, Tuğla) uygun stil ve tipografi eklenmesi.
   - Yetişkin kapısında 2 parmakla 3 saniye basılı tutma seçeneğinin de desteklenmesi.
 - **Doğrulama:** `smoke.gd` içindeki `_test_parent()` testleri güncellenip doğrulanmalıdır.
-- **Durum:** Tema yapıldı. 2 parmak seçeneği yapılmadı; önce karar gerekiyor (2 parmak çocuklar için de kolay, kapının amacını zayıflatır).
+- **Durum:** Tema yapıldı. 2 parmak seçeneği yapılmadı ve yapılmayacak: 2 parmak çocuklar için de kolay, kapının amacını zayıflatır. Kapı 3 parmakla 2 saniye kalır (kullanıcı onayı, 2026-12-04). Ucuz tablette 3 parmak algılanmazsa yeniden konuşulur.
 
 ---
 
@@ -97,7 +102,7 @@
 1. **Performans:** Koşullu `queue_redraw()` (`free_build`, `house_play`, `town`, `plan`, `electric`, `parent_gate`) ve `low_processor_mode`. `quake.gd` her karede çizer: IDLE'daki "bana bas" halkası koşullu çizimde donuyordu. Plan'da taşan odaya kızan kedinin donması düzeltildi. Pencere boyutu değişince sahne yeniden çizilir.
 2. **Güvenli Alan:** `Doodles.safe_margins()` ile ev düğmesi ve ebeveyn kapısı çentikten kaçar. İlk sürümdeki birim hatası (fiziksel piksel ile sahne birimi karışıyordu) ve görünmeyen ikinci ev düğmesi dokunma alanı düzeltildi.
 3. **Bellek & Temizlik:** Smoke testi çıkışta sahneyi kapatıp sesi durdurur; uyarı seyrek.
-4. **Ses & BGM:** Geri alındı (bkz. §4). `save.gd` içindeki `_migrate` eksik ayar anahtarlarını varsayılanla doldurmaya devam eder.
+4. **Ses & BGM:** Geçici sentez müzik, mahallede başlar; panelden kapatılır (bkz. §4). `_migrate` eski kayıtlarda `mute_bgm`'i açık olarak doldurur.
 5. **Ebeveyn Paneli:** Palete uygun `StyleBoxFlat` buton teması.
 6. **Araçlar:** `tools/export.ps1` Godot'yu `-Godot`, `GODOT_BIN`, `PATH` ve varsayılan yol sırasıyla arar. `build/ustaville-debug.apk` üretildi (67 MB; çoğu iki mimarinin Godot kütüphanesi).
 7. **Plan (8-10 yaş):** Sayı etiketleri odanın içinde, krem zeminde; dar odada iki satıra bölünür, birbirine ve kapıya binmez. 3. ev denenirken bulundu.
