@@ -28,6 +28,7 @@ const SLIDE_GAP := 0.25
 const SLIDE_HEIGHT := 290.0
 const LAND_GAP := 80.0  # kayanlar yere bu aralıkla dizilir
 const RESIDENT_HEIGHT := 290.0  # en uzun ev sakininin boyu
+const STAND_ASIDE := 80.0  # ev sakini odanın ortasındaki lambanın bu kadar solunda başlar
 const MIN_TOUCH := 120.0  # ekrandaki en küçük dokunma alanı (§7)
 const BULB_RADIUS := 75.0
 const BALL_RADIUS := 120.0
@@ -105,8 +106,10 @@ func _ready() -> void:
 		textures.append(load(path) if ResourceLoader.exists(path) else Doodles.tex("usta"))
 		tallest = maxi(tallest, textures[-1].get_height())
 	for k in names.size():
-		# Herkes ayrı bir odada başlar: son odadan geriye doğru.
-		var thing := _add_thing("neighbor", names[k], room_floor(posmod(rooms.size() - 1 - k, rooms.size())))
+		# Herkes ayrı bir odada başlar: son odadan geriye doğru. Lamba yüzlerini
+		# kapatmasın diye odanın ortasında değil, biraz solunda dururlar.
+		var spot := room_floor(posmod(rooms.size() - 1 - k, rooms.size())) - Vector2(STAND_ASIDE, 0.0)
+		var thing := _add_thing("neighbor", names[k], spot)
 		thing["tex"] = textures[k]
 		thing["height"] = RESIDENT_HEIGHT * textures[k].get_height() / tallest
 	_restore_layout()
