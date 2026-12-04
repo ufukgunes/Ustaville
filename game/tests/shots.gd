@@ -9,6 +9,9 @@ var out_dir := ""
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	out_dir = args[0] if args.size() > 0 else OS.get_user_data_dir()
+	# Oyun low_processor_mode ile çalışır: çizilecek yeni şey yoksa kare
+	# üretilmez ve frame_post_draw hiç gelmez. Görüntü almak için kapatılır.
+	OS.low_processor_usage_mode = false
 	_run.call_deferred()
 
 
