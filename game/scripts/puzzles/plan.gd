@@ -104,7 +104,8 @@ func _process(delta: float) -> void:
 func _has_anim() -> bool:
 	if mode == Mode.MOVE or mode == Mode.RESIZE or mode == Mode.BUILDING or mode == Mode.BUSY:
 		return true
-	if cat_angry > 0.0 or not shake.is_empty() or help_visible or solved:
+	# overflowing: taşan duvara kızan kedi titrer.
+	if cat_angry > 0.0 or overflowing or not shake.is_empty() or help_visible or solved:
 		return true
 	for i in rects.size():
 		if PlanLogic.area(rects[i]) < mins[i]:

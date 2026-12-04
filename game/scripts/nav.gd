@@ -10,6 +10,20 @@ extends Node
 ## Uygulama arka plana atılırken ya da kapatılırken sahnenin `checkpoint()`
 ## yöntemi çağrılır: telefon uygulamayı arkada kapatsa bile yarım kalan bulmaca
 ## kaybolmaz.
+##
+## Sahneler durgun ekranda kendini yeniden çizmez; pencere boyutu değişince
+## (dönme, bölünmüş ekran, katlanabilir telefon) köşe düğmeleri yeni kenara
+## gitsin diye sahne yeniden çizdirilir.
+
+
+func _ready() -> void:
+	get_tree().root.size_changed.connect(_on_size_changed)
+
+
+func _on_size_changed() -> void:
+	var scene := get_tree().current_scene
+	if scene is CanvasItem:
+		scene.queue_redraw()
 
 
 func _notification(what: int) -> void:
