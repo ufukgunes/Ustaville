@@ -1,8 +1,8 @@
-"""Oyunun geçici seslerini sentezler (yalnızca geliştirme aracı, ağ kullanmaz).
+"""Oyunun geçici seslerini ve fon müziğini sentezler (yalnızca geliştirme aracı, ağ kullanmaz).
 
 Kullanım: python tools/make_sfx.py
 
-game/audio/ altına 22 kHz mono WAV dosyaları yazar. Sesler yumuşak ve kısadır;
+game/audio/ altına 22 kHz mono WAV dosyaları yazar (bgm.wav: döngüye uygun fon müziği). Sesler yumuşak ve kısadır;
 "yanlış" sesi ve gerçekçi yıkım sesi yoktur (CLAUDE.md §6, §8.4). Gerçek sesler
 hazır olunca aynı adla game/audio/ altına konur ve bunların yerini alır.
 Rastgelelik sabit tohumludur: her çalıştırmada aynı dosyalar çıkar.
@@ -95,17 +95,71 @@ SOUNDS = {
 }
 
 
+def note(midi):
+    return 440.0 * 2 ** ((midi - 69) / 12)
+
+
+def place(track, start, samples, gain):
+    """`samples`'ı `track` içine `start` saniyeden itibaren ekler (döngü başına sarar)."""
+    i0 = int(start * RATE)
+    for i, s in enumerate(samples):
+        track[(i0 + i) % len(track)] += s * gain
+
+
+def bgm():
+    """Fon müziği: yumuşak, neşeli, kesintisiz dönen 8 ölçü (C - Am - F - G, iki kez).
+
+    Marimbaya benzer kısa notalar ve yumuşak bas. Notaların kuyruğu döngü sonunu
+    aşarsa başa sarılır, böylece döngü noktasında tık sesi olmaz.
+    """
+    bpm = 104
+    beat = 60 / bpm
+    bars = 8
+    track = [0.0] * int(RATE * beat * 4 * bars)
+    chords = [(48, [60, 64, 67]), (45, [57, 60, 64]), (41, [57, 60, 65]), (43, [55, 59, 62])]
+    # Her ölçü için 8 sekizlik; None = es. İkinci yarıda melodi biraz değişir.
+    melody = [
+        [72, None, 76, 74, 72, None, 67, None],
+        [69, None, 72, None, 76, 74, 72, None],
+        [77, None, 76, 74, 72, None, 69, None],
+        [71, None, 74, None, 79, None, None, None],
+        [72, 74, 76, None, 79, None, 76, None],
+        [76, None, 74, 72, 69, None, 72, None],
+        [77, 76, 74, None, 72, None, 69, 72],
+        [74, None, 71, None, 67, None, None, None],
+    ]
+    mallet = (1.0, 0.0, 0.25, 0.0, 0.08)  # tek harmonikler: tahta tınısı
+    for bar in range(bars):
+        root, chord = chords[bar % 4]
+        t0 = bar * 4 * beat
+        place(track, t0, tone([note(root)], beat * 1.8, attack=0.02, decay=2.5, harmonics=(1.0, 0.3)), 0.55)
+        place(track, t0 + 2 * beat, tone([note(root + 7)], beat * 1.8, attack=0.02, decay=2.5, harmonics=(1.0, 0.3)), 0.45)
+        for k in (1, 3):  # yumuşak akor vuruşları
+            for m in chord:
+                place(track, t0 + k * beat, tone([note(m)], beat * 0.9, attack=0.01, decay=5, harmonics=mallet), 0.12)
+        for k, m in enumerate(melody[bar]):
+            if m is not None:
+                place(track, t0 + k * beat / 2, tone([note(m)], beat * 1.2, attack=0.004, decay=4.5, harmonics=mallet), 0.38)
+    return track
+
+
+def write(name, samples, peak):
+    top = max(abs(s) for s in samples) or 1.0
+    frames = b"".join(struct.pack("<h", int(s / top * peak * 32767)) for s in samples)
+    with wave.open(str(OUT / f"{name}.wav"), "wb") as f:
+        f.setnchannels(1)
+        f.setsampwidth(2)
+        f.setframerate(RATE)
+        f.writeframes(frames)
+
+
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     for name, samples in SOUNDS.items():
-        top = max(abs(s) for s in samples) or 1.0
-        frames = b"".join(struct.pack("<h", int(s / top * PEAK * 32767)) for s in samples)
-        with wave.open(str(OUT / f"{name}.wav"), "wb") as f:
-            f.setnchannels(1)
-            f.setsampwidth(2)
-            f.setframerate(RATE)
-            f.writeframes(frames)
-    print(f"{len(SOUNDS)} ses yazıldı: {OUT}")
+        write(name, samples, PEAK)
+    # Döngü ayarı game/audio/bgm.wav.import içindedir (edit/loop_mode=2).
+    write("bgm", bgm(), 0.6)
+    print(f"{len(SOUNDS)} ses ve fon müziği yazıldı: {OUT}")
 
 
 if __name__ == "__main__":
