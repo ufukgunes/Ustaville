@@ -9,6 +9,10 @@ extends Node2D
 ## Görseller hazır olana kadar her şey paletteki renklerle kodla çizilir.
 
 const CELL := 120.0
+const LABEL_FONT := 40
+const LABEL_FONT_MIN := 22
+const LABEL_INSET := 12.0
+const LABEL_PAD := 8.0
 const MARGIN := Vector2i(2, 1)  # arsanın çevresindeki bahçe (kare)
 const HANDLE_RADIUS := 60.0
 const DOOR_RADIUS := 90.0
@@ -371,6 +375,10 @@ func _draw() -> void:
 	Doodles.cat(self, o + Vector2((plot.x + 1) * CELL, -CELL * 0.5), overflowing or cat_angry > 0.0, time)
 	for i in order:
 		_draw_room(i)
+	# Etiketler bütün odalardan sonra: sonra çizilen oda etiketin üstünü örtmez.
+	if show_numbers and mode != Mode.BUILDING:
+		for i in order:
+			_draw_label(i)
 	if solved and mode != Mode.BUILDING:
 		_draw_door()
 	if help_visible:
@@ -378,11 +386,17 @@ func _draw() -> void:
 	Doodles.home_button(self)
 
 
-func _draw_room(i: int) -> void:
-	var r := rects[i]
-	var px := room_px(r)
+## Odanın ekrandaki dikdörtgeni; sığmayan oda titrerken sağa sola kayar.
+func room_draw_px(i: int) -> Rect2:
+	var px := room_px(rects[i])
 	if shake.has(i):
 		px.position.x += sin(time * 60.0) * 10.0
+	return px
+
+
+func _draw_room(i: int) -> void:
+	var r := rects[i]
+	var px := room_draw_px(i)
 	var base: Color = ROOM_COLORS.get(types[i], SIMIT)
 	if mode == Mode.BUILDING:
 		# Ev yükselir: duvarın gövdesi altta kalır, tavan yukarı kayar.
@@ -406,12 +420,44 @@ func _draw_room(i: int) -> void:
 			var c := px.position + px.size * Vector2(f)
 			draw_circle(c, 18.0, CREAM)
 			draw_arc(c, 18.0, 0.0, TAU, 24, INK, 5.0)
-	if show_numbers:
-		var a := PlanLogic.area(r)
-		var text := "%d × %d = %d   (≥ %d)" % [r.size.x, r.size.y, a, mins[i]]
-		var color := OLIVE.darkened(0.45) if a >= mins[i] else INK
-		draw_string(ThemeDB.fallback_font, px.position + Vector2(14, -16), text,
-				HORIZONTAL_ALIGNMENT_LEFT, -1, 40, color)
+
+
+## 8-10 yaş: "3 × 2 = 6" ve "≥ 6", odanın sol üst köşesinde krem bir etiket.
+## Etiket odanın içinde kalır: sığmazsa iki satıra bölünür, gerekirse küçülür.
+func label_lines(i: int, width: float, height: float) -> Dictionary:
+	var r := rects[i]
+	var area := "%d × %d = %d" % [r.size.x, r.size.y, PlanLogic.area(r)]
+	var need := "≥ %d" % mins[i]
+	var font := ThemeDB.fallback_font
+	var one := "%s   (%s)" % [area, need]
+	if font.get_string_size(one, HORIZONTAL_ALIGNMENT_LEFT, -1, LABEL_FONT).x <= width:
+		return {"lines": [one], "size": LABEL_FONT}
+	var size := LABEL_FONT
+	while size > LABEL_FONT_MIN and (font.get_string_size(area, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > width
+			or font.get_height(size) * 2.0 + LABEL_PAD > height):
+		size -= 2
+	return {"lines": [area, need], "size": size}
+
+
+func _draw_label(i: int) -> void:
+	var px := room_draw_px(i).grow(-LABEL_INSET)
+	var fit := label_lines(i, px.size.x - LABEL_PAD * 2.0, px.size.y)
+	var font := ThemeDB.fallback_font
+	var size: int = fit["size"]
+	var line_h := font.get_height(size)
+	var width := 0.0
+	for line: String in fit["lines"]:
+		width = maxf(width, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x)
+	var box := Rect2(px.position, Vector2(width + LABEL_PAD * 2.0, line_h * fit["lines"].size() + LABEL_PAD))
+	# Kapı belirince ona dokunulur: kapıyı örten etiket çizilmez.
+	if solved and box.intersects(Rect2(door_pos() - Vector2.ONE * DOOR_RADIUS, Vector2.ONE * DOOR_RADIUS * 2.0)):
+		return
+	draw_rect(box, Color(CREAM, 0.92))
+	draw_rect(box, INK, false, 3.0)
+	var color := OLIVE.darkened(0.45) if PlanLogic.area(rects[i]) >= mins[i] else INK
+	for k in fit["lines"].size():
+		var baseline := box.position + Vector2(LABEL_PAD, LABEL_PAD * 0.5 + line_h * k + font.get_ascent(size))
+		draw_string(font, baseline, fit["lines"][k], HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
 
 
 ## Her mobilya bir kare ister. Yer varsa kare başına bir tane dizilir;
