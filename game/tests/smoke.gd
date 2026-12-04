@@ -28,6 +28,7 @@ func _run() -> void:
 	_test_helper()
 	_test_plan_logic()
 	_test_plan_scene()
+	_test_plan_labels()
 	_test_electric_logic()
 	_test_electric_scene()
 	_test_quake_logic()
@@ -166,6 +167,32 @@ func _test_plan_logic() -> void:
 	check(PlanLogic.auto_layout(big, plot).is_empty(), "plan: sığmayan istek boş döner")
 	var overlap: Array[Rect2i] = [Rect2i(0, 0, 3, 2), Rect2i(2, 0, 2, 2), Rect2i(5, 0, 2, 2)]
 	check(not PlanLogic.is_solved(overlap, mins, plot), "plan: çakışan odalar çözüm değil")
+
+
+## 8-10 yaş: sayı etiketi her oda boyutunda odanın içinde kalır (en büyük
+## sayılarla: 8x6 arsada 8 x 6 = 48, istek ≥ 48).
+func _test_plan_labels() -> void:
+	var plan: Node2D = load("res://scenes/puzzles/plan.tscn").instantiate()
+	root.add_child(plan)
+	var font := ThemeDB.fallback_font
+	var fits := true
+	for w in range(1, 9):
+		for h in range(1, 7):
+			plan.rects[0] = Rect2i(0, 0, w, h)
+			plan.mins[0] = 48
+			var room: Rect2 = plan.room_px(plan.rects[0]).grow(-plan.LABEL_INSET)
+			var fit: Dictionary = plan.label_lines(0, room.size.x - plan.LABEL_PAD * 2.0, room.size.y)
+			var size: int = fit["size"]
+			var width := 0.0
+			for line: String in fit["lines"]:
+				width = maxf(width, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x)
+			var box := Vector2(width + plan.LABEL_PAD * 2.0, font.get_height(size) * fit["lines"].size() + plan.LABEL_PAD)
+			# 1 kare genişlikte en küçük yazı boyutu bile tam sığmayabilir; birkaç piksel tolerans.
+			if box.x > room.size.x + 24.0 or box.y > room.size.y + 4.0:
+				fits = false
+				print("  etiket taşar: %dx%d oda, kutu %s, alan %s" % [w, h, box, room.size])
+	check(fits, "plan sayıları: etiket her oda boyutunda odanın içinde")
+	plan.free()
 
 
 ## Sahneyi dokunuşlarla oynatır: çakışma, taşma, çözüm, çırak, inşaat, kayıt.
