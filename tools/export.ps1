@@ -6,14 +6,24 @@
 # Adimlar: ev verisini game\data\houses altina kopyalar (APK yalnizca game\ icini
 # paketler), testleri calistirir, ag kodu olmadigini dogrular, APK'yi uretir.
 param(
-    [string]$Godot = 'C:\Users\ugunes\Tools\godot\Godot_v4.7.2-stable_win64_console.exe'
+    [string]$Godot = ''
 )
 $ErrorActionPreference = 'Stop'
+
+if (-not $Godot) {
+    if ($env:GODOT_BIN -and (Test-Path $env:GODOT_BIN)) {
+        $Godot = $env:GODOT_BIN
+    } elseif (Get-Command 'godot' -ErrorAction SilentlyContinue) {
+        $Godot = (Get-Command 'godot').Source
+    } elseif (Test-Path 'C:\Users\ugunes\Tools\godot\Godot_v4.7.2-stable_win64_console.exe') {
+        $Godot = 'C:\Users\ugunes\Tools\godot\Godot_v4.7.2-stable_win64_console.exe'
+    }
+}
 
 $root = Split-Path -Parent $PSScriptRoot
 $game = Join-Path $root 'game'
 $apk = Join-Path $root 'build\ustaville-debug.apk'
-if (-not (Test-Path $Godot)) { throw "Godot bulunamadi: $Godot (-Godot ile yolunu ver)" }
+if (-not $Godot -or -not (Test-Path $Godot)) { throw "Godot bulunamadi: $Godot (-Godot ile yolunu ver ya da GODOT_BIN ayarla)" }
 
 # 1) Ev verisi
 $target = Join-Path $game 'data\houses'

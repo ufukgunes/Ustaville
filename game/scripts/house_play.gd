@@ -113,6 +113,7 @@ func _ready() -> void:
 		thing["tex"] = textures[k]
 		thing["height"] = RESIDENT_HEIGHT * textures[k].get_height() / tallest
 	_restore_layout()
+	queue_redraw()
 
 
 func _add_thing(kind: String, type: String, pos: Vector2) -> Dictionary:
@@ -179,8 +180,10 @@ func _store_layout() -> void:
 
 func _process(delta: float) -> void:
 	time += delta
+	var active_anim := party
 	var riding := {}  # şu an kaydırakta olanlar (things indeksi)
 	if slide_t >= 0.0:
+		active_anim = true
 		var step := delta / SLIDE_SECONDS
 		slide_t += step
 		var order := riders()
@@ -195,15 +198,19 @@ func _process(delta: float) -> void:
 			_store_layout()  # herkes indiği yerde kalır
 	for i in things.size():
 		var thing := things[i]
-		thing["hop"] = maxf(0.0, thing["hop"] - delta)
+		if thing["hop"] > 0.0:
+			active_anim = true
+			thing["hop"] = maxf(0.0, thing["hop"] - delta)
 		if (mode == Mode.DRAG and i == active) or riding.has(i):
 			continue
 		var rest := rest_y(thing["pos"])
 		if thing["pos"].y < rest:
+			active_anim = true
 			thing["pos"].y = minf(rest, thing["pos"].y + GRAVITY * delta)
 		else:
 			thing["pos"].y = rest  # döşemenin altında kalmaz
-	queue_redraw()
+	if active_anim or mode == Mode.DRAG:
+		queue_redraw()
 
 
 # --- Dokunma (tek parmak) ---
@@ -242,10 +249,12 @@ func _press(pos: Vector2) -> void:
 	if has_ball and w.distance_to(ball_pos()) <= BALL_RADIUS:
 		party = not party
 		Sfx.play("party" if party else "click")
+		queue_redraw()
 		return
 	if has_slide and slide_t < 0.0 and _near_slide(w):
 		slide_t = 0.0
 		Sfx.play("wheee")
+		queue_redraw()
 
 
 ## Mahalleye döner (ev düğmesi ya da Android geri tuşu). Düzen zaten kayıtlıdır.
@@ -262,6 +271,7 @@ func _drag(pos: Vector2) -> void:
 	if mode == Mode.DRAG:
 		var bounds := world_bounds()
 		things[active]["pos"] = (to_world(pos) + grab).clamp(bounds.position, bounds.end)
+		queue_redraw()
 
 
 func _release() -> void:
@@ -274,9 +284,11 @@ func _release() -> void:
 		else:
 			things[active]["hop"] = HOP_SECONDS
 			Sfx.play({"cat": "meow", "neighbor": "giggle"}.get(things[active]["kind"], "boing"))
+			queue_redraw()
 	elif mode == Mode.DRAG:
 		Sfx.play("pop")
 		_store_layout()
+		queue_redraw()
 	mode = Mode.IDLE
 	active = -1
 
@@ -370,6 +382,7 @@ func _toggle_light(i: int) -> void:
 	lights[i] = not lights[i]
 	Sfx.play("click")
 	_store_layout()
+	queue_redraw()
 
 
 func ball_pos() -> Vector2:

@@ -96,7 +96,9 @@ func _process(delta: float) -> void:
 	for s in sparks:
 		s["t"] += delta / 0.6
 	sparks.assign(sparks.filter(func(s: Dictionary) -> bool: return s["t"] < 1.0))
-	queue_redraw()
+	var active_anim := (not live.is_empty()) or cat_puff > 0.0 or won or (not sparks.is_empty()) or help_visible or mode == Mode.DRAG
+	if active_anim:
+		queue_redraw()
 
 
 # --- Dokunma (tek parmak) ---
@@ -159,6 +161,8 @@ func _drag(pos: Vector2) -> void:
 		board.erase(press_cell)
 		mode = Mode.DRAG
 		_refresh()
+	elif mode == Mode.DRAG:
+		queue_redraw()
 
 
 func _release() -> void:
@@ -199,6 +203,7 @@ func _refresh() -> void:
 		help_visible = false
 		helper.note_success()
 		Sfx.play("party")
+	queue_redraw()
 
 
 ## Pile dokunmak devreyi dürter: devre açıksa boştaki uçlardan kıvılcım çıkar.
@@ -215,6 +220,7 @@ func _poke() -> void:
 	cat_puff = 2.0
 	Sfx.play("zap")
 	helper.note_fail()
+	queue_redraw()
 
 
 # --- Çırak, bitiş ---
@@ -223,6 +229,7 @@ func _on_help_offered() -> void:
 	if not won:
 		help_visible = true
 		Sfx.play("apprentice_hey")
+		queue_redraw()
 
 
 ## Çırak her şeyi tepsiye döküp halkayı baştan, parça parça kurar.

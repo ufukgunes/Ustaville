@@ -48,10 +48,12 @@ func _ready() -> void:
 	for saved: Dictionary in Save.data.get("free_build", []):
 		if WIDTHS.has(saved.get("type")):
 			pieces.append({"type": saved["type"], "pos": Vector2(saved["x"], saved["y"])})
+	queue_redraw()
 
 
 func _process(_delta: float) -> void:
-	queue_redraw()
+	if not held.is_empty():
+		queue_redraw()
 
 
 # --- Dokunma (tek parmak) ---
@@ -81,6 +83,7 @@ func _press(pos: Vector2) -> void:
 			held = {"type": types[k], "pos": pos + Vector2(0, piece_size(types[k]).y / 2.0)}
 			grab = held["pos"] - pos
 			Sfx.play("tap")
+			queue_redraw()
 			return
 	for i in range(pieces.size() - 1, -1, -1):
 		if piece_rect(pieces[i]).has_point(pos):
@@ -88,6 +91,7 @@ func _press(pos: Vector2) -> void:
 			pieces.remove_at(i)
 			grab = held["pos"] - pos
 			Sfx.play("tap")
+			queue_redraw()
 			return
 
 
@@ -103,6 +107,7 @@ func _drag(pos: Vector2) -> void:
 	drag_pos = pos
 	if not held.is_empty():
 		held["pos"] = pos + grab
+		queue_redraw()
 
 
 func _release() -> void:
@@ -116,6 +121,7 @@ func _release() -> void:
 		Sfx.play("snap")
 	held = {}
 	_persist()
+	queue_redraw()
 
 
 func _persist() -> void:
@@ -151,7 +157,7 @@ func slot_pos(k: int) -> Vector2:
 
 
 func home_pos() -> Vector2:
-	return Doodles.HOME_POS
+	return Doodles.home_pos()
 
 
 # --- Çizim ---

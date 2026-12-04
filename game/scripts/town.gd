@@ -28,10 +28,24 @@ var going_to := ""
 var touch_index := -1
 
 
+func _ready() -> void:
+	queue_redraw()
+
+
 func _process(delta: float) -> void:
 	time += delta
+	var hopping := usta_hop > 0.0
 	usta_hop = maxf(0.0, usta_hop - delta)
-	queue_redraw()
+	if hopping or has_waiting_neighbor():
+		queue_redraw()
+
+
+func has_waiting_neighbor() -> bool:
+	var ids := HouseData.ids()
+	for i in mini(ids.size(), PLOTS.size()):
+		if is_open(i) and not is_moved_in(ids[i]):
+			return true
+	return false
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -62,6 +76,7 @@ func _press(pos: Vector2) -> void:
 	if pos.distance_to(usta_pos() - Vector2(0, 170)) <= TAP_RADIUS:
 		usta_hop = 0.5
 		Sfx.play("giggle")
+		queue_redraw()
 
 
 func _go(path: String) -> void:
@@ -108,11 +123,18 @@ func usta_pos() -> Vector2:
 
 
 func free_build_pos() -> Vector2:
-	return Vector2(100.0, 100.0)
+	return Doodles.home_pos()
 
 
 func parent_pos() -> Vector2:
-	return Vector2(get_viewport_rect().size.x - 100.0, 100.0)
+	var safe := DisplayServer.get_display_safe_area()
+	var win := DisplayServer.window_get_size()
+	var right_pad := 0.0
+	var top_pad := 0.0
+	if win.x > 0 and win.y > 0:
+		right_pad = maxf(0.0, float(win.x - safe.end.x))
+		top_pad = maxf(0.0, float(safe.position.y))
+	return Vector2(get_viewport_rect().size.x - 100.0 - right_pad, 100.0 + top_pad)
 
 
 # --- Çizim ---

@@ -10,6 +10,7 @@ const HOUSE2 := "house_002_aile"
 var failures := 0
 var house_data: Node
 var save: Node
+var sfx: Node
 
 
 func _initialize() -> void:
@@ -19,6 +20,7 @@ func _initialize() -> void:
 func _run() -> void:
 	house_data = root.get_node("HouseData")
 	save = root.get_node("Save")
+	sfx = root.get_node("Sfx")
 	var kept := _stash_saves()
 	# Başsız çalışmada pencere 64x64 (kare) açılır; testler tasarım oranında (16:9) koşar.
 	root.size = Vector2i(1280, 720)
@@ -43,6 +45,7 @@ func _run() -> void:
 	_test_scenes_load()
 
 	_restore_saves(kept)
+	Doodles.clear_cache()
 	print("SONUÇ: %s" % ("TAMAM" if failures == 0 else "%d HATA" % failures))
 	quit(1 if failures > 0 else 0)
 
@@ -545,6 +548,10 @@ func _test_parent() -> void:
 	check(save.data["age_group"] == "6-7", "ebeveyn paneli: yaş grubu geri döner")
 	panel.toggle_quake()
 	check(save.data["settings"]["hide_quake"] == true, "ebeveyn paneli: Deprem Masası gizlenir")
+	panel.toggle_bgm()
+	check(save.data["settings"]["mute_bgm"] == true and sfx.is_bgm_muted(), "ebeveyn paneli: müzik kapatılır")
+	panel.toggle_bgm()
+	check(save.data["settings"]["mute_bgm"] == false and not sfx.is_bgm_muted(), "ebeveyn paneli: müzik geri açılır")
 	panel.reset_progress()
 	check(save.is_puzzle_solved(HOUSE, "plan") and panel.reset_armed, "ebeveyn paneli: sıfırlama ilk basışta onay ister")
 	panel.reset_progress()

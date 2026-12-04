@@ -97,7 +97,19 @@ func _process(delta: float) -> void:
 		build_t += delta
 		if build_t >= BUILD_SECONDS:
 			_finish()
-	queue_redraw()
+	if _has_anim():
+		queue_redraw()
+
+
+func _has_anim() -> bool:
+	if mode == Mode.MOVE or mode == Mode.RESIZE or mode == Mode.BUILDING or mode == Mode.BUSY:
+		return true
+	if cat_angry > 0.0 or not shake.is_empty() or help_visible or solved:
+		return true
+	for i in rects.size():
+		if PlanLogic.area(rects[i]) < mins[i]:
+			return true
+	return false
 
 
 # --- Dokunma (tek parmak) ---
@@ -213,6 +225,7 @@ func _refresh() -> void:
 			overflowing = true
 	if solved and not was_solved:
 		Sfx.play("sparkle")
+	queue_redraw()
 
 
 # --- Çırak, inşaat ---
@@ -221,6 +234,7 @@ func _on_help_offered() -> void:
 	if mode != Mode.BUILDING and not solved:
 		help_visible = true
 		Sfx.play("apprentice_hey")
+		queue_redraw()
 
 
 ## Çırak işi yapar: odalar tek tek, sallanarak yerine oturur; mobilyalar yamuk kalır.

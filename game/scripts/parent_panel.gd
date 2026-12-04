@@ -1,18 +1,22 @@
 extends Control
-## Ebeveyn paneli (taslak). Yetişkinler içindir, yazı içerir.
+## Ebeveyn paneli. Yetişkinler içindir, yazı içerir.
 ##   - Her evde hangi bulmacaların çözüldüğü
 ##   - Yaş grubu: 6-7 (sayısız) / 8-10 (sayılı)
 ##   - Deprem Masası'nı gizle (CLAUDE.md §8.4)
+##   - Müzik: Açık / Kapalı
 ##   - İlerlemeyi sıfırla (iki kez basınca; test oturumları arasında işe yarar)
 
 const CREAM := Color("FFF6E9")
 const INK := Color("3D2E2A")
+const OLIVE := Color("8DB36B")
+const SIMIT := Color("C98A4B")
 const AGE_GROUPS: Array[String] = ["6-7", "8-10"]
 const PUZZLE_NAMES := {"plan": "Plan", "electric": "Elektrik", "quake": "Deprem Masası"}
 
 var progress_label: Label
 var age_button: Button
 var quake_button: Button
+var bgm_button: Button
 var reset_button: Button
 var reset_armed := false
 var going_to := ""
@@ -25,16 +29,18 @@ func _ready() -> void:
 	box.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	box.grow_vertical = Control.GROW_DIRECTION_BOTH
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
-	box.add_theme_constant_override("separation", 36)
+	box.add_theme_constant_override("separation", 28)
 	add_child(box)
 
-	box.add_child(_label("Ebeveyn Paneli", 72))
-	progress_label = _label("", 40)
+	box.add_child(_label("Ebeveyn Paneli", 68))
+	progress_label = _label("", 38)
 	box.add_child(progress_label)
 	age_button = _button("", cycle_age)
 	box.add_child(age_button)
 	quake_button = _button("", toggle_quake)
 	box.add_child(quake_button)
+	bgm_button = _button("", toggle_bgm)
+	box.add_child(bgm_button)
 	reset_button = _button("", reset_progress)
 	box.add_child(reset_button)
 	box.add_child(_button("Mahalleye dön", go_town))
@@ -49,6 +55,7 @@ func refresh() -> void:
 	progress_label.text = "\n".join(progress_lines())
 	age_button.text = "Yaş grubu: %s" % Save.data["age_group"]
 	quake_button.text = "Deprem Masası: %s" % ("gizli" if Save.data["settings"].get("hide_quake", false) else "açık")
+	bgm_button.text = "Müzik: %s" % ("kapalı" if Save.data["settings"].get("mute_bgm", false) else "açık")
 	reset_button.text = "Emin misiniz? Sıfırlamak için tekrar basın" if reset_armed else "İlerlemeyi sıfırla"
 
 
@@ -74,6 +81,13 @@ func cycle_age() -> void:
 func toggle_quake() -> void:
 	Save.data["settings"]["hide_quake"] = not Save.data["settings"].get("hide_quake", false)
 	Save.save_game()
+	_disarm_and_refresh()
+
+
+func toggle_bgm() -> void:
+	Save.data["settings"]["mute_bgm"] = not Save.data["settings"].get("mute_bgm", false)
+	Save.save_game()
+	Sfx.update_bgm_state()
 	_disarm_and_refresh()
 
 
@@ -114,7 +128,26 @@ func _label(text: String, font_size: int) -> Label:
 func _button(text: String, action: Callable) -> Button:
 	var button := Button.new()
 	button.text = text
-	button.custom_minimum_size = Vector2(900.0, 120.0)
-	button.add_theme_font_size_override("font_size", 44)
+	button.custom_minimum_size = Vector2(900.0, 100.0)
+	button.add_theme_font_size_override("font_size", 40)
+	button.add_theme_color_override("font_color", INK)
+	button.add_theme_color_override("font_hover_color", INK)
+	button.add_theme_color_override("font_pressed_color", INK)
+
+	var normal_box := StyleBoxFlat.new()
+	normal_box.bg_color = Color("FFFBF2")
+	normal_box.border_color = INK
+	normal_box.set_border_width_all(5)
+	normal_box.set_corner_radius_all(24)
+	normal_box.content_margin_top = 10
+	normal_box.content_margin_bottom = 10
+
+	var pressed_box := normal_box.duplicate() as StyleBoxFlat
+	pressed_box.bg_color = SIMIT.lightened(0.65)
+
+	button.add_theme_stylebox_override("normal", normal_box)
+	button.add_theme_stylebox_override("hover", normal_box)
+	button.add_theme_stylebox_override("pressed", pressed_box)
+
 	button.pressed.connect(action)
 	return button

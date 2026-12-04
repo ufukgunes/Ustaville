@@ -26,6 +26,11 @@ const ROOM_COLORS := {
 static var _textures: Dictionary = {}
 
 
+## Onbellekteki dokulari serbest birakir (sahne degisimlerinde veya test bitiminde).
+static func clear_cache() -> void:
+	_textures.clear()
+
+
 ## res://assets/<ad>.png dokusu. Dokular burada saklanır: çizim komutu yalnızca
 ## kimliği tuttuğu için, referansı bırakılan doku ekrana gelmeden silinir.
 static func tex(name: String) -> Texture2D:
@@ -90,21 +95,32 @@ static func center_tall(scene: Node2D) -> void:
 	scene.position.y = maxf(0.0, (scene.get_viewport_rect().size.y - DESIGN_HEIGHT) / 2.0)
 
 
+static func home_pos() -> Vector2:
+	var safe := DisplayServer.get_display_safe_area()
+	var win := DisplayServer.window_get_size()
+	if win.x > 0 and win.y > 0 and (safe.position.x > 0 or safe.position.y > 0):
+		var pad_x := float(safe.position.x)
+		var pad_y := float(safe.position.y)
+		return HOME_POS + Vector2(maxf(0.0, pad_x), maxf(0.0, pad_y))
+	return HOME_POS
+
+
 ## Mahalleye dönüş düğmesi: krem zeminde küçük bir ev. Sahne kaydırılmış olsa da
 ## (center_tall) ekranın sol üst köşesinde durur. Çizimden sonra transform sıfırdır.
 static func home_button(canvas: CanvasItem) -> void:
 	var screen := canvas.get_global_transform().affine_inverse()
 	canvas.draw_set_transform_matrix(screen)
-	button(canvas, HOME_POS, HOME_RADIUS, CREAM)
-	canvas.draw_rect(Rect2(HOME_POS + Vector2(-22, -4), Vector2(44, 30)), BRICK)
-	canvas.draw_set_transform_matrix(screen.translated_local(HOME_POS + Vector2(0, -4)))
+	var pos := home_pos()
+	button(canvas, pos, HOME_RADIUS, CREAM)
+	canvas.draw_rect(Rect2(pos + Vector2(-22, -4), Vector2(44, 30)), BRICK)
+	canvas.draw_set_transform_matrix(screen.translated_local(pos + Vector2(0, -4)))
 	roof(canvas, false, 70.0)
 	canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 ## `pos` ekran koordinatıdır (kaydırılmış sahnede `to_global` ile çevrilir).
 static func home_hit(pos: Vector2) -> bool:
-	return pos.distance_to(HOME_POS) <= HOME_RADIUS
+	return pos.distance_to(home_pos()) <= HOME_RADIUS or pos.distance_to(HOME_POS) <= HOME_RADIUS
 
 
 ## Komşunun kedisi; `c` gövdesinin ortasıdır. Kızınca tüyleri kabarır ve titrer.

@@ -25,7 +25,7 @@ static func default_data() -> Dictionary:
 		"houses": {},
 		"unlocked": [],
 		"free_build": [],
-		"settings": {"hide_quake": false},
+		"settings": {"hide_quake": false, "mute_bgm": false},
 	}
 
 
@@ -127,5 +127,9 @@ func _migrate(loaded: Dictionary) -> Dictionary:
 	for key: String in result:
 		if loaded.has(key) and typeof(loaded[key]) == typeof(result[key]):
 			result[key] = loaded[key]
+	var defaults: Dictionary = default_data()["settings"]
+	for s_key: String in defaults:
+		if not result["settings"].has(s_key):
+			result["settings"][s_key] = defaults[s_key]
 	result["version"] = VERSION
 	return result

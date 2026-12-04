@@ -19,6 +19,7 @@ var going_to := ""
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	queue_redraw()
 
 
 func _input(event: InputEvent) -> void:
@@ -27,8 +28,10 @@ func _input(event: InputEvent) -> void:
 			touches[event.index] = true
 			if touches.size() == 1 and Doodles.home_hit(event.position):
 				go_home()
+			queue_redraw()
 		else:
 			touches.erase(event.index)
+			queue_redraw()
 
 
 func _process(delta: float) -> void:
@@ -37,8 +40,10 @@ func _process(delta: float) -> void:
 	var holding := touches.size() >= FINGERS
 	if OS.is_debug_build() and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
 		holding = true
+	var was_holding := held > 0.0
 	held = held + delta if holding else 0.0
-	queue_redraw()
+	if holding or was_holding:
+		queue_redraw()
 	if held >= HOLD_SECONDS:
 		Sfx.play("ding")
 		_go(PANEL)
