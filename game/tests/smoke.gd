@@ -1099,6 +1099,17 @@ func _test_new_rewards() -> void:
 	var hp: Node2D = load("res://scenes/house_play.tscn").instantiate()
 	root.add_child(hp)
 	check(hp.has_treehouse and hp.has_passage and hp.has_slide and hp.has_ball, "evde oyun: dört ödül de evde")
+	_advance(hp, 5.8)
+	check(hp.hint == "", "ipucu: 6 saniyeden önce hiçbir şey kıpırdamaz")
+	_advance(hp, 0.6)
+	check(hp.hint == "passage" and hp.wiggle("passage") != 0.0 and hp.wiggle("ball") == 0.0, "ipucu: dokunulmayınca önce kitaplık kıpırdar")
+	_advance(hp, 1.0)
+	check(hp.hint == "", "ipucu: kıpırtı kısa sürer")
+	_advance(hp, 6.2)
+	check(hp.hint == "treehouse", "ipucu: sonra sıradaki ödül (ağaç ev)")
+	hp._press(Vector2(hp.center_x(), 60.0))  # gökyüzüne dokunmak
+	hp._release()
+	check(hp.hint == "" and hp.idle == 0.0, "ipucu: dokununca durur, sayaç sıfırlanır")
 	var vp: Vector2 = hp.get_viewport_rect().size
 	var tree_left: Vector2 = hp.to_screen(hp.treehouse_rect().position)
 	var ball_right: Vector2 = hp.to_screen(hp.ball_pos() + Vector2(hp.BALL_RADIUS, 0))

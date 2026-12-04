@@ -42,6 +42,10 @@ const DOOR := Vector2(92.0, 180.0)  # gizli geçidin kitaplığı
 const DOOR_INSET := 16.0  # kitaplık odanın duvarından bu kadar içeride
 const PASSAGE_SECONDS := 1.2
 const FLY_SECONDS := 0.45
+## Çocuk bu kadar saniye hiçbir şeye dokunmazsa ödüllerden biri kıpırdar:
+## yazısız bir "bana dokun" ipucu (CLAUDE.md §6.7). Her seferinde sıradaki ödül.
+const HINT_IDLE := 6.0
+const HINT_SECONDS := 0.9
 
 const CREAM := Color("FFF6E9")
 const OLIVE := Color("8DB36B")
@@ -71,6 +75,10 @@ var slide_t := -1.0  # < 0: kimse kaymıyor
 var flights: Array[Dictionary] = []
 ## Gizli geçitteki yolculuk: {"i", "from" (kapı 0/1), "t" (0..1)}; boşsa kimse yok.
 var passage: Dictionary = {}
+var idle := 0.0  # dokunulmadan geçen süre
+var hint := ""  # şu an kıpırdayan ödül: passage | treehouse | ball; boşsa yok
+var hint_t := 0.0  # 0..1
+var hint_turn := 0
 var view_scale := 1.0
 ## Oynanabilir şeyler: {"kind": furniture|cat|neighbor, "type", "pos" (ayak
 ## noktası, dünya), "hop"}; ev sakinlerinde ayrıca "tex" ve "height".
@@ -226,6 +234,8 @@ func _process(delta: float) -> void:
 	if not flights.is_empty():
 		active_anim = true
 		_advance_flights(delta)
+	if _advance_hint(delta):
+		active_anim = true
 	for f in flights:
 		riding[f["i"]] = true
 	for i in things.size():
@@ -243,6 +253,47 @@ func _process(delta: float) -> void:
 			thing["pos"].y = rest  # döşemenin altında kalmaz
 	if active_anim or mode == Mode.DRAG:
 		queue_redraw()
+
+
+## Dokunulabilen ödüller, ipucu sırasıyla: en zor bulunan önce.
+func hint_targets() -> Array[String]:
+	var result: Array[String] = []
+	if has_passage:
+		result.append("passage")
+	if has_treehouse:
+		result.append("treehouse")
+	if has_ball:
+		result.append("ball")
+	return result
+
+
+## İpucu sayacı. Çizim gerekiyorsa true (bitiş karesi dahil: ödül yerine oturur).
+func _advance_hint(delta: float) -> bool:
+	if hint != "":
+		pass  # iki kıpırtı arasında 6 saniye sessizlik olsun
+	elif mode == Mode.IDLE and not busy() and not party:
+		idle += delta
+	else:
+		idle = 0.0
+	if hint == "" and idle >= HINT_IDLE and not hint_targets().is_empty():
+		var targets := hint_targets()
+		hint = targets[hint_turn % targets.size()]
+		hint_turn += 1
+		hint_t = 0.0
+		idle = 0.0
+	if hint == "":
+		return false
+	hint_t += delta / HINT_SECONDS
+	if hint_t >= 1.0:
+		hint = ""
+	return true
+
+
+## İpucundaki kıpırtı: "name" kıpırdıyorsa -1..1 arası salınım, değilse 0.
+func wiggle(name: String) -> float:
+	if hint != name:
+		return 0.0
+	return sin(hint_t * TAU * 2.0) * sin(hint_t * PI)
 
 
 ## Kaydırak, geçit ya da süzülme sürerken yenisi başlamaz: aynı kişiyi iki
@@ -354,6 +405,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## `pos` ekran koordinatıdır.
 func _press(pos: Vector2) -> void:
+	idle = 0.0
+	hint = ""
 	if going_to != "" or rooms.is_empty():
 		return
 	if Doodles.home_hit(pos):
@@ -678,7 +731,7 @@ func _draw() -> void:
 	if has_slide:
 		draw_texture_rect(slide_tex, slide_rect(), false)
 	if has_treehouse:
-		_world(Vector2(treehouse_x(), GROUND))
+		_world(Vector2(treehouse_x(), GROUND), wiggle("treehouse") * 0.05)
 		Doodles.treehouse(self, TREE_WIDTH)
 		_world()
 
@@ -688,7 +741,7 @@ func _draw() -> void:
 		draw_rect(Rect2(r.position.x, r.end.y - FLOOR_THICK, r.size.x, FLOOR_THICK), Doodles.SIMIT)
 	if has_passage:
 		for k in 2:
-			Doodles.bookcase(self, door_rect(k), door_open(k), k == 0)
+			Doodles.bookcase(self, door_rect(k), maxf(door_open(k), absf(wiggle("passage")) * 0.35), k == 0)
 	for thing in things:
 		_draw_thing(thing)
 	for i in rooms.size():
@@ -708,7 +761,7 @@ func _draw() -> void:
 	if has_ball:
 		var b := ball_pos()
 		draw_line(Vector2(b.x, to_world(Vector2.ZERO).y - 20.0), b - Vector2(0, 110), Doodles.CONCRETE, 8.0)
-		_world(b, sin(time * 3.0) * 0.15 if party else 0.0)
+		_world(b, sin(time * 3.0) * 0.15 if party else wiggle("ball") * 0.3)
 		Doodles.sprite(self, ball_tex, Vector2(0, 130), 260.0)
 
 	Doodles.home_button(self)  # ekran koordinatında; görüşle küçülmez
