@@ -1135,6 +1135,28 @@ func _test_new_rewards() -> void:
 	hp.free()
 	house_data.current_id = HOUSE
 
+	# Serbest mod: dört ödül de tepside; 12 yuva ekrana sığar, dokunma alanı küçülmez.
+	var saved_build: Variant = save.data.get("free_build", [])
+	save.data["free_build"] = []
+	var fb: Node2D = load("res://scenes/free_build.tscn").instantiate()
+	root.add_child(fb)
+	var vp_w: float = fb.get_viewport_rect().size.x
+	check(fb.types.size() == 12 and fb.types.has("treehouse") and fb.types.has("secret_passage"), "serbest mod: yeni ödüller tepside")
+	check(fb.slot_pos(0).x - fb.slot_radius() >= 0.0 and fb.slot_pos(11).x + fb.slot_radius() <= vp_w
+			and fb.slot_radius() * 2.0 >= fb.MIN_TOUCH and fb.slot_pos(1).x - fb.slot_pos(0).x >= fb.slot_radius() * 2.0,
+			"serbest mod: 12 yuva ekrana sığar, üst üste binmez, dokunma alanı yeterli")
+	for type: String in ["treehouse", "secret_passage"]:
+		fb._press(fb.slot_pos(fb.types.find(type)))
+		fb._drag(Vector2(400 + fb.pieces.size() * 600, 700) - fb.grab)
+		fb._release()
+	check(fb.pieces.size() == 2 and fb.pieces[0]["type"] == "treehouse" and fb.pieces[1]["type"] == "secret_passage", "serbest mod: ağaç ev ve kitaplık kurulur")
+	fb.free()
+	fb = load("res://scenes/free_build.tscn").instantiate()
+	root.add_child(fb)
+	check(fb.pieces.size() == 2 and fb.pieces[0]["type"] == "treehouse", "serbest mod: çizimle gelen parçalar da kaydedilir")
+	fb.free()
+	save.data["free_build"] = saved_build
+
 
 func _advance(node: Node, seconds: float) -> void:
 	for i in int(round(seconds / 0.1)):

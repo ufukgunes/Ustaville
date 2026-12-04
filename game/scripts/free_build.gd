@@ -6,7 +6,9 @@ extends Node2D
 ##   Parçayı sürükle = taşı · tepsiye geri bırak = sil
 ##   Sol üstteki ev düğmesi mahalleye döner. Kurulan şey kaydedilir.
 ##
-## Bulmacalarla açılan ödül parçaları (disko topu, kaydırak) tepsiye eklenir.
+## Bulmacalarla açılan ödül parçaları (disko topu, kaydırak, ağaç ev, gizli
+## geçidin kitaplığı) tepsiye eklenir. Parça çoğaldıkça tepsideki yuvalar
+## sıklaşır; dokunma alanı yine de MIN_TOUCH'tan küçülmez.
 
 const GROUND := 820.0
 const SNAP := Vector2(80.0, 160.0)
@@ -22,7 +24,11 @@ const WIDTHS := {
 }
 const BASE_TYPES: Array[String] = ["wall_brick", "wall_window", "door", "door_wide",
 		"roof_light", "roof_heavy", "ramp", "floor_tile"]
-const REWARD_TYPES: Array[String] = ["disco_ball", "slide"]
+const REWARD_TYPES: Array[String] = ["disco_ball", "slide", "treehouse", "secret_passage"]
+## Görseli olmayan, Doodles'ta kodla çizilen parçalar -> ekrandaki boyutu.
+const DRAWN := {"treehouse": Vector2(260.0, 260.0 * Doodles.TREE_HEIGHT), "secret_passage": Vector2(110.0, 215.0)}
+const MIN_TOUCH := 120.0
+const TRAY_MARGIN := 60.0
 
 const CREAM := Color("FFF6E9")
 const OLIVE := Color("8DB36B")
@@ -43,10 +49,10 @@ var going_to := ""
 func _ready() -> void:
 	types.assign(BASE_TYPES)
 	for type in REWARD_TYPES:
-		if Save.is_unlocked(type):
+		if HouseData.is_unlocked(type):
 			types.append(type)
 	for saved: Dictionary in Save.data.get("free_build", []):
-		if WIDTHS.has(saved.get("type")):
+		if WIDTHS.has(saved.get("type")) or DRAWN.has(saved.get("type")):
 			pieces.append({"type": saved["type"], "pos": Vector2(saved["x"], saved["y"])})
 	queue_redraw()
 
@@ -79,7 +85,7 @@ func _press(pos: Vector2) -> void:
 		go_home()
 		return
 	for k in types.size():
-		if pos.distance_to(slot_pos(k)) <= SLOT_RADIUS:
+		if pos.distance_to(slot_pos(k)) <= slot_radius():
 			held = {"type": types[k], "pos": pos + Vector2(0, piece_size(types[k]).y / 2.0)}
 			grab = held["pos"] - pos
 			Sfx.play("tap")
@@ -142,6 +148,8 @@ func snapped_pos(pos: Vector2) -> Vector2:
 
 
 func piece_size(type: String) -> Vector2:
+	if DRAWN.has(type):
+		return DRAWN[type]
 	var texture := Doodles.tex(type)
 	var width: float = WIDTHS[type]
 	return Vector2(width, width * texture.get_height() / texture.get_width())
@@ -152,8 +160,17 @@ func piece_rect(piece: Dictionary) -> Rect2:
 	return Rect2(piece["pos"] - Vector2(size.x / 2.0, size.y), size)
 
 
+## Yuvalar arası: parça çoksa tepsi ekrana sığsın diye sıklaşır.
+func slot_spacing() -> float:
+	return minf(SLOT, (get_viewport_rect().size.x - 2.0 * TRAY_MARGIN) / types.size())
+
+
+func slot_radius() -> float:
+	return clampf(slot_spacing() / 2.0 - 4.0, MIN_TOUCH / 2.0, SLOT_RADIUS)
+
+
 func slot_pos(k: int) -> Vector2:
-	return Vector2(get_viewport_rect().size.x / 2.0 + (k - (types.size() - 1) / 2.0) * SLOT, TRAY_Y)
+	return Vector2(get_viewport_rect().size.x / 2.0 + (k - (types.size() - 1) / 2.0) * slot_spacing(), TRAY_Y)
 
 
 func home_pos() -> Vector2:
@@ -167,18 +184,35 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, vp), SKY.lightened(0.35))
 	draw_rect(Rect2(0, GROUND, vp.x, vp.y - GROUND), OLIVE)
 	for piece in pieces:
-		draw_texture_rect(Doodles.tex(piece["type"]), piece_rect(piece), false)
+		_draw_piece(piece["type"], piece_rect(piece))
 
 	draw_rect(Rect2(0, TRAY_TOP, vp.x, vp.y - TRAY_TOP), CREAM)
 	draw_line(Vector2(0, TRAY_TOP), Vector2(vp.x, TRAY_TOP), INK, 6.0)
+	var icon := slot_radius() * 1.5
 	for k in types.size():
 		var p := slot_pos(k)
-		draw_circle(p, SLOT_RADIUS, Color(INK, 0.1))
+		draw_circle(p, slot_radius(), Color(INK, 0.1))
 		var size := piece_size(types[k])
-		size *= minf(130.0 / size.x, 130.0 / size.y)  # simge kutusuna sığdır
-		draw_texture_rect(Doodles.tex(types[k]), Rect2(p - size / 2.0, size), false)
+		size *= minf(icon / size.x, icon / size.y)  # simge kutusuna sığdır
+		_draw_piece(types[k], Rect2(p - size / 2.0, size))
 
 	if not held.is_empty():
-		draw_texture_rect(Doodles.tex(held["type"]), piece_rect(held), false, Color(1, 1, 1, 0.85))
+		_draw_piece(held["type"], piece_rect(held), 0.85)
 
 	Doodles.home_button(self)
+
+
+## Görselli parça dokusuyla, görselsiz parça Doodles çizimiyle `rect`e çizilir.
+func _draw_piece(type: String, rect: Rect2, alpha := 1.0) -> void:
+	if not DRAWN.has(type):
+		draw_texture_rect(Doodles.tex(type), rect, false, Color(1, 1, 1, alpha))
+		return
+	var base: Vector2 = DRAWN[type]
+	var k := rect.size.x / base.x
+	draw_set_transform(Vector2(rect.get_center().x, rect.end.y), 0.0, Vector2(k, k))
+	match type:
+		"treehouse":
+			Doodles.treehouse(self, base.x)
+		"secret_passage":
+			Doodles.bookcase(self, Rect2(-base.x / 2.0, -base.y, base.x, base.y), 0.0, true)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
