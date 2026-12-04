@@ -15,6 +15,7 @@
 - [x] **Aşama 5 (P3): Ebeveyn Paneli & Erişilebilirlik** — *Tamamlandı.* Panel teması yapıldı. 2 parmak seçeneği **bilerek yapılmadı**: 2 parmağı çocuklar da kolayca yapar, kapı 3 parmakta kalır (kullanıcı onayı, 2026-12-04).
 - [x] **Aşama 6 (P3): Yeni İçerik — 3. Ev** — *Tamamlandı.* Mucit komşu oyunda: görsel onaylandı ve temizlendi, `data/houses/house_003_mucit.json` yükleniyor, smoke testi üç evi bekliyor (bkz. §6). Çocuklarla henüz oynanmadı.
 - [x] **Aşama 7 (P3): Geliştirici Araçları** (`tools/export.ps1` Godot yolu esnekliği) — *Tamamlandı*
+- [x] **Aşama 8 (P2): Yeni Ödüller — Ağaç Ev ve Gizli Geçit** — *Tamamlandı* (bkz. §8). 2. ve 3. ev artık bir şey açıyor. Çocuklarla denenmedi.
 
 ---
 
@@ -95,6 +96,19 @@
 - **Hedef Dosyalar:** `tools/export.ps1`.
 - **Uygulama:** `env:GODOT_BIN` veya `PATH` üzerindeki `godot` taranacak, bulunamazsa varsayılan yola başvurulacak.
 
+### 8. Yeni Ödüller: Ağaç Ev ve Gizli Geçit (P2)
+- **Neden:** CLAUDE.md §6.3 ve §6.6: her bitişin eğlenceli bir sonucu olmalı, bulmacalar özel eşyalar açmalı. 2. ve 3. ev hiçbir şey açmıyordu (`rewards: []`); listedeki ağaç ev ve gizli geçit yapılmamıştı.
+- **Uygulama:**
+  - 2. ev (aile) `treehouse`, 3. ev (mucit) `secret_passage` açar. Bilinen ödüller `HouseData.REWARDS`'tadır; `validate` bilinmeyen adı reddeder.
+  - Ödül açık mı `HouseData.is_unlocked` ile okunur: kayıtta açılmış ya da taşınılmış evin verisinde olan. Veriye sonradan eklenen ödül eski kayıtlarda da açılır.
+  - **Ağaç ev:** evin solunda (rampa varsa onun da solunda). Dokununca kedi sahanlığa zıplar ya da iner; sahanlığa bırakılan orada kalır.
+  - **Gizli geçit:** ilk odanın sol, son odanın sağ duvarında birer kitaplık. Dokununca en yakındaki ev sakini ya da kedi girer, öbür kitaplıktan fırlar; kitaplığa sürükleyip bırakmak da aynısını yapar. İki katlı evde katlar arasıdır.
+  - Disko topu ağaç eve binmesin diye evin sağ üstüne taşındı.
+  - İkisi de `Doodles.treehouse` / `Doodles.bookcase` ile kodla çizilir (evdeki mobilyalar gibi); görsel üretimi ve onayı gerekmedi. İstenirse sonradan görselle değiştirilir.
+  - Serbest mod tepsisinde de vardır. Tepsi parça sayısına göre sıklaşır; 12 yuva ekrana sığar, dokunma alanı 120 px'in altına inmez.
+- **Doğrulama:** Smoke testi (ödül kilidi, ağaç ev, geçit, düzenin hatırlanması, tepsi). Üç evde ekran görüntüsüyle bakıldı.
+- **Kalan iş:** Çocuklar kitaplığa dokunmayı kendiliğinden buluyor mu? Bulmuyorsa kitaplık arada bir kıpırdayabilir.
+
 ---
 
 ## Gerçekleştirilen Değişiklikler
@@ -106,4 +120,5 @@
 5. **Ebeveyn Paneli:** Palete uygun `StyleBoxFlat` buton teması.
 6. **Araçlar:** `tools/export.ps1` Godot'yu `-Godot`, `GODOT_BIN`, `PATH` ve varsayılan yol sırasıyla arar. `build/ustaville-debug.apk` üretildi (67 MB; çoğu iki mimarinin Godot kütüphanesi).
 7. **Plan (8-10 yaş):** Sayı etiketleri odanın içinde, krem zeminde; dar odada iki satıra bölünür, birbirine ve kapıya binmez. 3. ev denenirken bulundu.
-8. **Testler:** `smoke.gd` TAMAM (0 hata).
+8. **Testler:** `smoke.gd` TAMAM (0 hata). Çalışma sırasındaki betik hataları da hata sayılır (`OS.add_logger`): önceden bir betik hatası kontrolleri sessizce atlatıp TAMAM gösterebiliyordu.
+9. **Ödüller:** Ağaç ev ve gizli geçit (bkz. §8). Çalışma sırasındaki betik hataları da hata sayılır (`OS.add_logger`): önceden bir betik hatası kontrolleri sessizce atlatıp TAMAM gösterebiliyordu.. **Ödüller:** Ağaç ev ve gizli geçit (bkz. §8).
