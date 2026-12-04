@@ -1,0 +1,26 @@
+{
+  "id": "house_003_mucit",
+  "neighbor": "komsu_mucit",
+  "request": { "bedrooms": 1, "single_floor": true, "ramp": false, "pet": null },
+  "plan": {
+    "grid": [8, 6],
+    "rooms": [
+      { "type": "living", "min_cells": 8 },
+      { "type": "kitchen", "min_cells": 4 },
+      { "type": "bedroom", "min_cells": 6 },
+      { "type": "bath", "min_cells": 3 }
+    ]
+  },
+  "electric": {
+    "grid": [7, 4],
+    "battery": [0, 2],
+    "bulbs": [[2, 0], [5, 0], [6, 2], [3, 3]],
+    "available": { "wire_straight": 10, "wire_corner": 5, "switch": 1 }
+  },
+  "quake": { "levels": 4, "brace_budget": 3 },
+  "rewards": [],
+  "age_variants": {
+    "6-7": { "show_numbers": false },
+    "8-10": { "show_numbers": true }
+  }
+}
