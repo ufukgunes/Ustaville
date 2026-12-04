@@ -9,11 +9,29 @@ const HOUSE2 := "house_002_aile"
 const HOUSE3 := "house_003_mucit"
 
 var failures := 0
+var script_errors := ScriptErrors.new()
 var house_data: Node
 var save: Node
 
 
+## Çalışma sırasında çıkan betik hataları (geçersiz çağrı, ayrıştırma hatası).
+## Bir betik hatası test fonksiyonunu yarıda keser; arkasındaki check'ler hiç
+## çalışmaz ve HATA da yazmaz. Bu yüzden her betik hatası ayrıca bir hata sayılır.
+class ScriptErrors extends Logger:
+	var lines: Array[String] = []
+	var _mutex := Mutex.new()
+
+	func _log_error(function: String, file: String, line: int, code: String, rationale: String,
+			_editor_notify: bool, error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
+		if error_type != ERROR_TYPE_SCRIPT:
+			return  # beklenen motor hataları (bozuk kayıt testi gibi) sayılmaz
+		_mutex.lock()
+		lines.append("%s (%s:%d %s)" % [rationale if rationale != "" else code, file, line, function])
+		_mutex.unlock()
+
+
 func _initialize() -> void:
+	OS.add_logger(script_errors)
 	_run.call_deferred()
 
 
@@ -48,6 +66,10 @@ func _run() -> void:
 	_restore_saves(kept)
 	Doodles.clear_cache()
 	await _silence()
+	OS.remove_logger(script_errors)
+	for line in script_errors.lines:
+		print("HATA  betik hatası: ", line)
+	failures += script_errors.lines.size()
 	print("SONUÇ: %s" % ("TAMAM" if failures == 0 else "%d HATA" % failures))
 	quit(1 if failures > 0 else 0)
 
