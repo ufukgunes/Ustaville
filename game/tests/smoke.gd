@@ -44,12 +44,22 @@ func _run() -> void:
 
 	_restore_saves(kept)
 	Doodles.clear_cache()
-	# Çalmakta olan sesler (ör. rumble) çıkışta sızıntı uyarısı verir.
+	await _silence()
+	print("SONUÇ: %s" % ("TAMAM" if failures == 0 else "%d HATA" % failures))
+	quit(1 if failures > 0 else 0)
+
+
+## Testlerden kalan sahneyi kapatır, çalan sesleri durdurur ve ses sunucusu
+## bıraksın diye kısa bir süre bekler. Ses kendi iş parçacığında karışır ve
+## başsız modda kareler anında geçer; hemen çıkılırsa AudioStreamPlayback
+## çıkışta sızıntı uyarısı verir.
+func _silence() -> void:
+	if current_scene != null:
+		current_scene.free()
 	for player: AudioStreamPlayer in root.get_node("Sfx").get_children():
 		player.stop()
 		player.stream = null
-	print("SONUÇ: %s" % ("TAMAM" if failures == 0 else "%d HATA" % failures))
-	quit(1 if failures > 0 else 0)
+	await create_timer(0.2).timeout
 
 
 func _test_house_data() -> void:
