@@ -97,7 +97,6 @@ func _ready() -> void:
 	helper = HelperApprentice.new()
 	helper.help_offered.connect(_on_help_offered)
 	add_child(helper)
-	queue_redraw()
 
 
 func _process(delta: float) -> void:
@@ -123,9 +122,9 @@ func _process(delta: float) -> void:
 				hint = QuakeLogic.hint(braces, heavy, levels, budget, columns)
 				Sfx.play("pop")
 				helper.note_fail()
-	var active_anim := mode != Mode.IDLE or help_visible or (not hint.is_empty())
-	if active_anim:
-		queue_redraw()
+	# Her karede çizilir: bu sahnede durgun an yok (IDLE'da "bana bas" halkası
+	# atar, SAFE'te damga parlar). Koşullu yapılırsa yönlendirme donar.
+	queue_redraw()
 
 
 # --- Dokunma (tek parmak) ---
@@ -141,8 +140,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			_release()
 	elif event is InputEventScreenDrag and event.index == touch_index:
 		drag_pos = to_local(event.position)
-		if mode == Mode.DRAG:
-			queue_redraw()
 
 
 func _press(pos: Vector2) -> void:
@@ -171,20 +168,17 @@ func _press(pos: Vector2) -> void:
 				heavy = is_heavy
 				hint = {}
 				Sfx.play("thunk" if heavy else "tap")
-				queue_redraw()
 			return
 	for k in remaining():
 		if pos.distance_to(tray_pos(k)) <= TRAY_RADIUS:
 			mode = Mode.DRAG
 			Sfx.play("tap")
-			queue_redraw()
 			return
 	var hit := bay_at(pos)
 	if hit >= 0 and braces[hit]:
 		braces[hit] = false  # yerindeki desteği eline alır
 		mode = Mode.DRAG
 		Sfx.play("tap")
-		queue_redraw()
 
 
 func _release() -> void:
@@ -199,7 +193,6 @@ func _release() -> void:
 	else:
 		Sfx.play("pop")  # tepsiye geri döner
 	mode = Mode.IDLE
-	queue_redraw()
 
 
 func _start_shake() -> void:
@@ -208,7 +201,6 @@ func _start_shake() -> void:
 	hint = {}
 	failing_at = QuakeLogic.fail_level(braces, heavy, levels, columns)
 	Sfx.play("rumble")
-	queue_redraw()
 
 
 # --- Çırak, bitiş ---
@@ -217,7 +209,6 @@ func _on_help_offered() -> void:
 	if mode != Mode.SAFE:
 		help_visible = true
 		Sfx.play("apprentice_hey")
-		queue_redraw()
 
 
 ## Çırak destekleri yamuk yumuk takar ve çatıyı seçer; düğmeye çocuk basar.
