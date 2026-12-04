@@ -25,7 +25,7 @@ static func default_data() -> Dictionary:
 		"houses": {},
 		"unlocked": [],
 		"free_build": [],
-		"settings": {"hide_quake": false},
+		"settings": {"hide_quake": false, "mute_bgm": false},
 	}
 
 

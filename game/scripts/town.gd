@@ -29,6 +29,7 @@ var touch_index := -1
 
 
 func _ready() -> void:
+	Sfx.play_bgm()
 	queue_redraw()
 
 
