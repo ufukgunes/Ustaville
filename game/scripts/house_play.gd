@@ -391,7 +391,7 @@ func ball_pos() -> Vector2:
 
 ## Ekran koordinatı: düğme görüşle birlikte küçülmez.
 func home_pos() -> Vector2:
-	return Doodles.HOME_POS
+	return Doodles.home_pos()
 
 
 ## Kaydırak görselinin yeri: direği evin sağ duvarına yaslanır. Çok katlı evde

@@ -127,14 +127,8 @@ func free_build_pos() -> Vector2:
 
 
 func parent_pos() -> Vector2:
-	var safe := DisplayServer.get_display_safe_area()
-	var win := DisplayServer.window_get_size()
-	var right_pad := 0.0
-	var top_pad := 0.0
-	if win.x > 0 and win.y > 0:
-		right_pad = maxf(0.0, float(win.x - safe.end.x))
-		top_pad = maxf(0.0, float(safe.position.y))
-	return Vector2(get_viewport_rect().size.x - 100.0 - right_pad, 100.0 + top_pad)
+	var m := Doodles.safe_margins()
+	return Vector2(get_viewport_rect().size.x - 100.0 - m.z, 100.0 + m.y)
 
 
 # --- Çizim ---

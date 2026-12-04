@@ -95,14 +95,29 @@ static func center_tall(scene: Node2D) -> void:
 	scene.position.y = maxf(0.0, (scene.get_viewport_rect().size.y - DESIGN_HEIGHT) / 2.0)
 
 
+## Çentik / kamera deliği payları, sahne biriminde: x sol, y üst, z sağ, w alt.
+## Güvenli alan fiziksel ekran pikseliyle gelir; pencere konumu çıkarılıp
+## görüntü alanı ölçeğine çevrilir. Yalnızca mobilde: masaüstünde güvenli alan
+## pencereye değil ekrana (görev çubuğu, ikinci monitör) göredir, sıfır döner.
+static func safe_margins() -> Vector4:
+	if not OS.has_feature("mobile"):
+		return Vector4.ZERO
+	var tree := Engine.get_main_loop() as SceneTree
+	var win := Vector2(DisplayServer.window_get_size())
+	if tree == null or win.x <= 0.0 or win.y <= 0.0:
+		return Vector4.ZERO
+	var safe := Rect2(DisplayServer.get_display_safe_area())
+	safe.position -= Vector2(DisplayServer.window_get_position())
+	var k := tree.root.get_visible_rect().size.x / win.x
+	return Vector4(
+		maxf(0.0, safe.position.x), maxf(0.0, safe.position.y),
+		maxf(0.0, win.x - safe.end.x), maxf(0.0, win.y - safe.end.y)) * k
+
+
+## Ev düğmesinin ekran konumu: sol üst köşe, çentik varsa onun yanında.
 static func home_pos() -> Vector2:
-	var safe := DisplayServer.get_display_safe_area()
-	var win := DisplayServer.window_get_size()
-	if win.x > 0 and win.y > 0 and (safe.position.x > 0 or safe.position.y > 0):
-		var pad_x := float(safe.position.x)
-		var pad_y := float(safe.position.y)
-		return HOME_POS + Vector2(maxf(0.0, pad_x), maxf(0.0, pad_y))
-	return HOME_POS
+	var m := safe_margins()
+	return HOME_POS + Vector2(m.x, m.y)
 
 
 ## Mahalleye dönüş düğmesi: krem zeminde küçük bir ev. Sahne kaydırılmış olsa da
@@ -120,7 +135,7 @@ static func home_button(canvas: CanvasItem) -> void:
 
 ## `pos` ekran koordinatıdır (kaydırılmış sahnede `to_global` ile çevrilir).
 static func home_hit(pos: Vector2) -> bool:
-	return pos.distance_to(home_pos()) <= HOME_RADIUS or pos.distance_to(HOME_POS) <= HOME_RADIUS
+	return pos.distance_to(home_pos()) <= HOME_RADIUS
 
 
 ## Komşunun kedisi; `c` gövdesinin ortasıdır. Kızınca tüyleri kabarır ve titrer.
