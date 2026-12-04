@@ -98,9 +98,13 @@ func bubble_pos(i: int) -> Vector2:
 	return plot_pos(i) + Vector2(120.0, -330.0)
 
 
+## Usta kaldırımda, ilk arsanın solunda durur. Arsalar gibi o da arka planla
+## birlikte yer değiştirir (geniş ekranda ilk komşunun üstüne binmesin); arka
+## planın kırpılan kenarlarında bile ekranın içinde kalır.
 func usta_pos() -> Vector2:
 	var r := bg_rect()
-	return r.position + Vector2(0.5, 0.97) * r.size + Vector2(-640.0, 0.0)
+	var feet := minf(r.position.y + 0.97 * r.size.y, get_viewport_rect().size.y - 30.0)
+	return Vector2(maxf(r.position.x + r.size.x / 6.0, 130.0), feet)
 
 
 func free_build_pos() -> Vector2:

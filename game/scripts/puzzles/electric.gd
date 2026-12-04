@@ -62,6 +62,7 @@ var going_to := ""
 
 
 func _ready() -> void:
+	Doodles.center_tall(self)
 	house_id = HouseData.current_id
 	var house := HouseData.get_house(house_id)
 	if house.is_empty():
@@ -87,6 +88,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	Doodles.center_tall(self)
 	time += delta
 	cat_puff = maxf(0.0, cat_puff - delta)
 	if won:
@@ -104,18 +106,18 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.pressed:
 			if touch_index == -1:
 				touch_index = event.index
-				_press(event.position)
+				_press(to_local(event.position))
 		elif event.index == touch_index:
 			touch_index = -1
 			_release()
 	elif event is InputEventScreenDrag and event.index == touch_index:
-		_drag(event.position)
+		_drag(to_local(event.position))
 
 
 func _press(pos: Vector2) -> void:
 	if helper == null or going_to != "":
 		return
-	if Doodles.home_hit(pos):
+	if Doodles.home_hit(to_global(pos)):
 		go_home()
 		return
 	if mode != Mode.IDLE:
@@ -320,8 +322,14 @@ func side_x(right: bool) -> float:
 	return o + grid.x * CELL + o / 2.0 if right else o / 2.0
 
 
+## Sahnenin koordinatında ekranın üst kenarı (uzun ekranda sahne ortalanır).
+func screen_top() -> float:
+	return -position.y
+
+
+## Disko topu ekranın üstünden iner.
 func ball_pos() -> Vector2:
-	return Vector2(side_x(true), lerpf(-140.0, 330.0, ease(ball_t, 0.4)))
+	return Vector2(side_x(true), lerpf(screen_top() - 140.0, 330.0, ease(ball_t, 0.4)))
 
 
 func help_pos() -> Vector2:
@@ -337,7 +345,7 @@ func _draw() -> void:
 	var wall := Rect2(o, Vector2(grid) * CELL)
 	if all_lit:  # parti ışıkları
 		for k in 6:
-			var p := Vector2(get_viewport_rect().size.x * (k + 0.5) / 6.0, 60.0 + 40.0 * sin(time * 3.0 + k))
+			var p := Vector2(get_viewport_rect().size.x * (k + 0.5) / 6.0, screen_top() + 60.0 + 40.0 * sin(time * 3.0 + k))
 			draw_circle(p, 150.0, Color(PARTY[(k + int(time * 4.0)) % PARTY.size()], 0.35))
 	draw_rect(wall, PLUM.darkened(0.55))
 	var line := Color(SKY, 0.25)
@@ -431,7 +439,7 @@ func _draw_tray() -> void:
 
 func _draw_ball() -> void:
 	var p := ball_pos()
-	draw_line(Vector2(p.x, -20.0), p - Vector2(0, 110), CONCRETE, 8.0)
+	draw_line(Vector2(p.x, screen_top() - 20.0), p - Vector2(0, 110), CONCRETE, 8.0)
 	draw_set_transform(p, sin(time * 3.0) * 0.12 if all_lit else 0.0, Vector2.ONE)
 	Doodles.sprite(self, Doodles.tex("disco_ball"), Vector2(0, 120), 240.0)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

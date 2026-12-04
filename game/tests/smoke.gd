@@ -20,6 +20,8 @@ func _run() -> void:
 	house_data = root.get_node("HouseData")
 	save = root.get_node("Save")
 	var kept := _stash_saves()
+	# Başsız çalışmada pencere 64x64 (kare) açılır; testler tasarım oranında (16:9) koşar.
+	root.size = Vector2i(1280, 720)
 
 	_test_house_data()
 	_test_save()
@@ -37,6 +39,7 @@ func _run() -> void:
 	_test_family_house()
 	_test_going_home()
 	_test_drafts()
+	_test_screen_shapes()
 	_test_scenes_load()
 
 	_restore_saves(kept)
@@ -941,6 +944,55 @@ func _test_drafts() -> void:
 	el.free()
 	q.free()
 	save.data["houses"] = {}
+
+
+## Telefon (20:9) ve tablet (4:3) ekran oranları: tasarım 16:9'dur; görüntü alanı
+## geniş ekranda yana, uzun ekranda aşağı doğru büyür.
+func _test_screen_shapes() -> void:
+	var old_size: Vector2i = root.size
+	save.data["houses"] = {}
+
+	root.size = Vector2i(1600, 720)  # 20:9 telefon
+	var town: Node2D = load("res://scenes/town.tscn").instantiate()
+	root.add_child(town)
+	var vp: Vector2 = town.get_viewport_rect().size
+	check(is_equal_approx(vp.x, 2400.0) and is_equal_approx(vp.y, 1080.0), "ekran: 20:9'da görüntü alanı yana büyür")
+	check(town.usta_pos().y <= vp.y - 20.0 and town.plot_pos(0).y <= vp.y - 60.0 and town.bubble_pos(0).y >= 150.0,
+			"ekran: geniş ekranda usta, arsalar ve istek balonu ekranın içinde")
+	check(town.plot_pos(0).x - town.usta_pos().x >= 250.0, "ekran: geniş ekranda usta ilk komşunun üstüne binmez")
+	town.free()
+
+	root.size = Vector2i(960, 720)  # 4:3 tablet
+	town = load("res://scenes/town.tscn").instantiate()
+	root.add_child(town)
+	check(town.usta_pos().x >= 130.0 and town.plot_pos(2).x <= town.get_viewport_rect().size.x - 150.0,
+			"ekran: 4:3'te usta ve üçüncü arsa ekranın içinde")
+	town.free()
+	var q: Node2D = load("res://scenes/puzzles/quake.tscn").instantiate()
+	root.add_child(q)
+	vp = q.get_viewport_rect().size
+	check(is_equal_approx(vp.x, 1920.0) and is_equal_approx(vp.y, 1440.0) and is_equal_approx(q.position.y, 180.0),
+			"ekran: 4:3'te görüntü alanı aşağı büyür, sahne dikeyde ortalanır")
+	# Dokunuş ekran koordinatında gelir; sahne onu kendi koordinatına çevirir.
+	q._unhandled_input(_touch(q.to_global(q.roof_pos(true)), true))
+	q._unhandled_input(_touch(q.to_global(q.roof_pos(true)), false))
+	check(q.heavy, "ekran: ortalanmış sahnede dokunuş doğru yere gider")
+	q._unhandled_input(_touch(Doodles.HOME_POS, true))
+	check(q.going_to == Flow.TOWN, "ekran: ev düğmesi ortalanmış sahnede de köşededir")
+	q.free()
+	var el: Node2D = load("res://scenes/puzzles/electric.tscn").instantiate()
+	root.add_child(el)
+	check(is_equal_approx(el.to_global(el.ball_pos()).y, -140.0), "ekran: disko topu ekranın üstünden iner")
+	el.free()
+	root.size = old_size
+
+
+func _touch(pos: Vector2, pressed: bool) -> InputEventScreenTouch:
+	var event := InputEventScreenTouch.new()
+	event.index = 0
+	event.position = pos
+	event.pressed = pressed
+	return event
 
 
 func _advance(node: Node, seconds: float) -> void:

@@ -11,6 +11,7 @@ const INK := Color("3D2E2A")
 const BRICK := Color("B5553C")
 const CONCRETE := Color("A9A39A")
 const HELPER_RADIUS := 90.0
+const DESIGN_HEIGHT := 1080.0  # sahnelerin tasarlandığı ekran yüksekliği
 ## Mahalleye dönüş düğmesi her ekranda aynı yerdedir (ekran koordinatı).
 const HOME_POS := Vector2(100.0, 100.0)
 const HOME_RADIUS := 62.0
@@ -82,16 +83,26 @@ static func button(canvas: CanvasItem, pos: Vector2, radius: float, color: Color
 	canvas.draw_arc(pos, radius, 0.0, TAU, 40, INK, 6.0)
 
 
-## Mahalleye dönüş düğmesi: krem zeminde küçük bir ev. Çizimden sonra transform sıfırdır.
+## Uzun ekranlarda (tablet) görüntü alanı 1080'den yüksektir. Sabit yükseklikle
+## tasarlanmış sahne yukarı yapışmasın diye dikeyde ortalanır. Bunu kullanan
+## sahne dokunuşları `to_local` ile kendi koordinatına çevirir.
+static func center_tall(scene: Node2D) -> void:
+	scene.position.y = maxf(0.0, (scene.get_viewport_rect().size.y - DESIGN_HEIGHT) / 2.0)
+
+
+## Mahalleye dönüş düğmesi: krem zeminde küçük bir ev. Sahne kaydırılmış olsa da
+## (center_tall) ekranın sol üst köşesinde durur. Çizimden sonra transform sıfırdır.
 static func home_button(canvas: CanvasItem) -> void:
-	canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	var screen := canvas.get_global_transform().affine_inverse()
+	canvas.draw_set_transform_matrix(screen)
 	button(canvas, HOME_POS, HOME_RADIUS, CREAM)
 	canvas.draw_rect(Rect2(HOME_POS + Vector2(-22, -4), Vector2(44, 30)), BRICK)
-	canvas.draw_set_transform(HOME_POS + Vector2(0, -4), 0.0, Vector2.ONE)
+	canvas.draw_set_transform_matrix(screen.translated_local(HOME_POS + Vector2(0, -4)))
 	roof(canvas, false, 70.0)
 	canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
+## `pos` ekran koordinatıdır (kaydırılmış sahnede `to_global` ile çevrilir).
 static func home_hit(pos: Vector2) -> bool:
 	return pos.distance_to(HOME_POS) <= HOME_RADIUS
 

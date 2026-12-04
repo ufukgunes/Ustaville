@@ -27,6 +27,7 @@ var touch_index := -1
 
 
 func _ready() -> void:
+	Doodles.center_tall(self)
 	house_id = HouseData.current_id
 	var house := HouseData.get_house(house_id)
 	var request: Dictionary = house.get("request", {})
@@ -43,6 +44,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	Doodles.center_tall(self)
 	time += delta
 	var visible_now := icons_visible()
 	if visible_now > shown:
@@ -54,7 +56,7 @@ func _process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch and event.pressed and touch_index == -1:
 		touch_index = event.index
-		_press(event.position)
+		_press(to_local(event.position))
 	elif event is InputEventScreenTouch and not event.pressed and event.index == touch_index:
 		touch_index = -1
 
@@ -68,7 +70,7 @@ func go_home() -> void:
 
 
 func _press(pos: Vector2) -> void:
-	if Doodles.home_hit(pos):
+	if Doodles.home_hit(to_global(pos)):
 		go_home()
 	elif going_to == "" and pos.distance_to(go_pos()) <= GO_RADIUS:
 		var solved := {}

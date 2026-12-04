@@ -66,6 +66,7 @@ var going_to := ""
 
 
 func _ready() -> void:
+	Doodles.center_tall(self)
 	house_id = HouseData.current_id
 	var house := HouseData.get_house(house_id)
 	if house.is_empty():
@@ -99,6 +100,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	Doodles.center_tall(self)
 	time += delta
 	t += delta
 	match mode:
@@ -130,18 +132,18 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.pressed:
 			if touch_index == -1:
 				touch_index = event.index
-				_press(event.position)
+				_press(to_local(event.position))
 		elif event.index == touch_index:
 			touch_index = -1
 			_release()
 	elif event is InputEventScreenDrag and event.index == touch_index:
-		drag_pos = event.position
+		drag_pos = to_local(event.position)
 
 
 func _press(pos: Vector2) -> void:
 	if helper == null or going_to != "":  # sahne kurulamadı, atlanıyor ya da çıkılıyor
 		return
-	if Doodles.home_hit(pos):
+	if Doodles.home_hit(to_global(pos)):
 		go_home()
 		return
 	drag_pos = pos
