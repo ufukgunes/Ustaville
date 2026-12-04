@@ -1,5 +1,6 @@
 {
   "id": "house_001_teyze",
+  "name": "Teyzenin evi",
   "neighbor": "komsu_teyze",
   "request": { "bedrooms": 1, "single_floor": true, "ramp": true, "pet": null },
   "plan": {

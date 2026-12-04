@@ -1,5 +1,6 @@
 {
   "id": "house_003_mucit",
+  "name": "Mucidin evi",
   "neighbor": "komsu_mucit",
   "request": { "bedrooms": 1, "single_floor": true, "ramp": false, "pet": null },
   "plan": {

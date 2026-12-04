@@ -67,7 +67,7 @@ func progress_lines() -> Array[String]:
 		for puzzle in Flow.PUZZLE_ORDER:
 			parts.append("%s %s" % [PUZZLE_NAMES[puzzle], "✓" if Save.is_puzzle_solved(id, puzzle) else "–"])
 		parts.append("Taşındı %s" % ("✓" if Save.get_house_value(id, "moved_in", false) == true else "–"))
-		lines.append("%s:  %s" % [id, "   ".join(parts)])
+		lines.append("%s:  %s" % [HouseData.get_house(id).get("name", id), "   ".join(parts)])
 	return lines
 
 

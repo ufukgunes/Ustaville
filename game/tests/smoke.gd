@@ -612,7 +612,7 @@ func _test_parent() -> void:
 	root.add_child(panel)
 	var lines: Array[String] = panel.progress_lines()
 	check(lines.size() == 3 and lines[0].contains("Plan ✓") and lines[0].contains("Elektrik –")
-			and lines[1].contains(HOUSE2) and lines[1].contains("Plan –") and lines[2].contains(HOUSE3), "ebeveyn paneli: her evin çözülen bulmacaları listelenir")
+			and lines[0].begins_with("Teyzenin evi:") and lines[1].contains("Ailenin evi") and lines[1].contains("Plan –") and lines[2].contains("Mucidin evi"), "ebeveyn paneli: her evin çözülen bulmacaları listelenir")
 	panel.cycle_age()
 	var plan: Node2D = load("res://scenes/puzzles/plan.tscn").instantiate()
 	root.add_child(plan)

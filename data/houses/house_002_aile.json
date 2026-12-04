@@ -1,5 +1,6 @@
 {
   "id": "house_002_aile",
+  "name": "Ailenin evi",
   "neighbor": "komsu_aile",
   "residents": ["komsu_aile_anne", "komsu_aile_baba", "komsu_aile_cocuk"],
   "request": { "bedrooms": 3, "single_floor": false, "ramp": false, "pet": "cat" },

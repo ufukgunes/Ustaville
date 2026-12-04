@@ -10,6 +10,7 @@ extends Node
 ##   "residents": ["ad", ...]  evde yaşayanların ayrı görselleri (assets\ad.png);
 ##                             verilmezse `neighbor` görseli tek kişi sayılır
 ##   "plan.floors": 1 | 2      kat sayısı; odalar katlara eşit bölünür
+##   "name": "Teyzenin evi"    ebeveyn panelinde görünen ad (çocuk ekranında yazı yok)
 ## `validate` yalnızca biçime değil, evin oynanabilir olduğuna da bakar: çırak
 ## üç bulmacayı da çözebilmelidir, yoksa çocuk takılıp kalır (§6.5).
 
