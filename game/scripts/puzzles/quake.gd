@@ -103,6 +103,7 @@ func _process(delta: float) -> void:
 	Doodles.center_tall(self)
 	time += delta
 	t += delta
+	Sfx.duck_bgm(mode == Mode.SHAKING or mode == Mode.COLLAPSE)
 	match mode:
 		Mode.SHAKING:
 			if failing_at > 0 and t >= (failing_at - 0.4) * LEVEL_SECONDS:
@@ -508,3 +509,8 @@ func _draw_stamp() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if t >= 0.6:  # "bana dokun" halkası
 		draw_arc(p, STAMP_RADIUS + 14.0 + 6.0 * sin(time * 5.0), 0.0, TAU, 48, SUNFLOWER, 8.0)
+
+
+## Sahne sallanırken kapansa (ev düğmesi, geri tuşu) müzik kısık kalmasın.
+func _exit_tree() -> void:
+	Sfx.duck_bgm(false)

@@ -12,10 +12,14 @@ extends Node
 const VOLUME_DB := -8.0
 ## Müzik efektlerin altında kalsın: çocuk dokunuşlarının sesini duymalı.
 const BGM_VOLUME_DB := -20.0
+## Deprem Masası sallanırken müzik geri çekilir: gürültü sahneyi taşısın.
+const BGM_DUCK_DB := -34.0
+const DUCK_SECONDS := 0.4
 const EXTENSIONS: Array[String] = ["ogg", "wav"]
 
 var _players: Dictionary = {}
 var bgm: AudioStreamPlayer = null
+var bgm_ducked := false
 
 
 func play(sound: String) -> void:
@@ -49,6 +53,15 @@ func set_bgm_muted(muted: bool) -> void:
 		stop("bgm")
 	else:
 		play_bgm()
+
+
+## Müziği yumuşakça kısar ya da eski sesine döndürür. Her karede çağrılabilir.
+func duck_bgm(on: bool) -> void:
+	if on == bgm_ducked:
+		return
+	bgm_ducked = on
+	if bgm != null:
+		create_tween().tween_property(bgm, "volume_db", BGM_DUCK_DB if on else BGM_VOLUME_DB, DUCK_SECONDS)
 
 
 func is_bgm_playing() -> bool:

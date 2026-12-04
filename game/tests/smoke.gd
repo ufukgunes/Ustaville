@@ -450,8 +450,19 @@ func _test_quake_scene() -> void:
 	check(q.mode == q.Mode.SHAKING and q.failing_at == 1, "deprem sahnesi: düğme masayı sallar")
 	_advance(q, 1.2)
 	check(q.mode == q.Mode.COLLAPSE, "deprem sahnesi: desteksiz ev ilk şiddette çöker")
+	var sfx: Node = root.get_node("Sfx")
+	check(sfx.bgm_ducked, "müzik: masa sallanırken kısılır")
 	_advance(q, 3.0)
 	check(q.mode == q.Mode.IDLE and q.hint == {"bay": 1} and q.helper.fails == 1, "deprem sahnesi: ev toplanır, usta ipucu verir")
+	check(not sfx.bgm_ducked, "müzik: sallanma bitince eski sesine döner")
+	q._press(q.button_pos())
+	_advance(q, 0.2)
+	var shaking_q := q
+	root.remove_child(shaking_q)  # sallanırken sahneden çıkmak (ev düğmesi)
+	check(not sfx.bgm_ducked, "müzik: sallanırken sahneden çıkılsa da kısık kalmaz")
+	root.add_child(shaking_q)
+	_advance(q, 4.0)
+	check(q.mode == q.Mode.IDLE, "deprem sahnesi: ikinci çöküş de toplanır")
 
 	q._press(q.tray_pos(0))
 	q.drag_pos = q.bay_rect(0).get_center()
@@ -463,9 +474,9 @@ func _test_quake_scene() -> void:
 	check(not q.braces[0] and q.braces[2] and q.remaining() == 2, "deprem sahnesi: destek başka bölmeye taşınır")
 	q._press(q.roof_pos(true))
 	check(q.heavy, "deprem sahnesi: ağır çatı seçilir")
-	for i in 2:
-		q._press(q.button_pos())
-		_advance(q, 9.0)
+	# İkinci çöküş yukarıdaki müzik testindeydi; bu üçüncüsü.
+	q._press(q.button_pos())
+	_advance(q, 9.0)
 	check(q.mode == q.Mode.IDLE and q.helper.fails == 3 and q.help_visible, "deprem sahnesi: 3. çöküşte çırak teklif eder")
 
 	q._press(q.help_pos())
