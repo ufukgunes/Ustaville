@@ -19,6 +19,7 @@ const TRAY_RADIUS := 90.0
 const BALL_RADIUS := 110.0
 const DRAG_THRESHOLD := 30.0
 const NEXT_SCENE := "res://scenes/puzzles/quake.tscn"
+const DRAFT_KEY := "electric_draft"  # kayıtta yarım kalan devre
 const TRAY_TYPES: Array[String] = ["wire_straight", "wire_corner", "switch"]
 
 const CREAM := Color("FFF6E9")
@@ -76,7 +77,8 @@ func _ready() -> void:
 		board[_cell(b)] = {"type": "bulb"}
 	for type in TRAY_TYPES:
 		available[type] = int(data["available"].get(type, 0))
-	counts = available.duplicate()
+	# Çocuk bulmacayı yarım bıraktıysa parçalar bıraktığı yerde durur.
+	counts = ElectricLogic.restore(board, Save.get_house_value(house_id, DRAFT_KEY), grid, available)
 
 	helper = HelperApprentice.new()
 	helper.help_offered.connect(_on_help_offered)
@@ -258,22 +260,30 @@ func _finish() -> void:
 
 
 func _save_solution() -> void:
-	var layout: Array = []
-	for cell: Vector2i in board:
-		var piece: Dictionary = board[cell]
-		if ElectricLogic.WIRE_TYPES.has(piece["type"]):
-			layout.append({"type": piece["type"], "x": cell.x, "y": cell.y, "rot": piece["rot"]})
-	Save.set_house_value(house_id, "electric_layout", layout)
+	Save.set_house_value(house_id, "electric_layout", ElectricLogic.pieces(board))
+	Save.erase_house_value(house_id, DRAFT_KEY)
 	Save.mark_puzzle_solved(house_id, "electric")
 
 
-## Mahalleye döner (ev düğmesi ya da Android geri tuşu). Lambalar bir kez
-## yandıysa bulmaca çözülmüş sayılır ve kaydedilir.
-func go_home() -> void:
-	if going_to != "":
+## Şu an çıkılsa kaybolmaması gerekeni kaydeder (mahalleye dönerken ya da
+## uygulama arka plana atılırken). Lambalar bir kez yandıysa bulmaca çözülmüş
+## sayılır; yoksa tahtadaki parçalar taslak olarak saklanır ve çocuk döndüğünde
+## kaldığı yerden sürer. Elde tutulan parça tepsiye dönmüş sayılır.
+func checkpoint() -> void:
+	if helper == null or going_to != "":
 		return
 	if won:
 		_save_solution()
+		return
+	Save.set_house_value(house_id, DRAFT_KEY, ElectricLogic.pieces(board))
+	Save.save_game()
+
+
+## Mahalleye döner (ev düğmesi ya da Android geri tuşu).
+func go_home() -> void:
+	if going_to != "":
+		return
+	checkpoint()
 	going_to = Flow.TOWN
 	Sfx.play("tap")
 	get_tree().change_scene_to_file(going_to)

@@ -36,6 +36,7 @@ func _run() -> void:
 	_test_free_build()
 	_test_family_house()
 	_test_going_home()
+	_test_drafts()
 	_test_scenes_load()
 
 	_restore_saves(kept)
@@ -740,20 +741,9 @@ func _test_going_home() -> void:
 	var plan: Node2D = load("res://scenes/puzzles/plan.tscn").instantiate()
 	root.add_child(plan)
 	plan._press(Doodles.HOME_POS)
-	check(plan.going_to == Flow.TOWN and not save.is_puzzle_solved(HOUSE, "plan"), "eve dönüş: yarım kalan plan kaydedilmez")
+	check(plan.going_to == Flow.TOWN and not save.is_puzzle_solved(HOUSE, "plan"), "eve dönüş: plandan mahalleye; plan bitmiş sayılmaz")
 	plan._press(plan.room_px(plan.rects[0]).get_center())
 	check(plan.mode == plan.Mode.IDLE, "eve dönüş: çıkarken dokunuşlar yok sayılır")
-	plan.free()
-	plan = load("res://scenes/puzzles/plan.tscn").instantiate()
-	root.add_child(plan)
-	var rooms := PlanLogic.auto_layout(plan.mins, plan.plot)
-	for i in rooms.size():
-		plan._apprentice_place(i, rooms[i])
-	current_scene = plan
-	nav.go_back()  # Android geri tuşu
-	check(plan.going_to == Flow.TOWN and save.is_puzzle_solved(HOUSE, "plan")
-			and save.get_house_value(HOUSE, "plan_layout", []).size() == 3, "eve dönüş: geri tuşu geçerli planı kaydedip mahalleye döner")
-	current_scene = null
 	plan.free()
 
 	var el: Node2D = load("res://scenes/puzzles/electric.tscn").instantiate()
@@ -791,6 +781,166 @@ func _test_going_home() -> void:
 	current_scene = null
 	town.free()
 	check(ProjectSettings.get_setting("application/config/quit_on_go_back") == false, "eve dönüş: geri tuşu uygulamayı kapatmaz")
+
+
+## Yarım bırakılan bulmaca kaybolmaz: mahalleye dönülse de, uygulama kapanıp
+## açılsa da çocuk kaldığı yerden sürer.
+func _test_drafts() -> void:
+	save.data["houses"] = {}
+	save.data["unlocked"] = []
+	var nav: Node = root.get_node("Nav")
+
+	# Kurallar: eve uymayan kayıt yok sayılır.
+	var bounds := Rect2i(-2, -1, 12, 8)
+	var two: Array[Rect2i] = [Rect2i(0, 0, 3, 2), Rect2i(4, 1, 2, 2)]
+	var written: Variant = JSON.parse_string(JSON.stringify(PlanLogic.layout_to(two)))
+	check(PlanLogic.layout_from(written, 2, bounds) == two, "taslak: plan kayıt dosyasına yazılıp okunur")
+	check(PlanLogic.layout_from(written, 3, bounds).is_empty(), "taslak: oda sayısı tutmayan plan yok sayılır")
+	check(PlanLogic.layout_from([[0, 0, 3, 2], [2, 1, 2, 2]], 2, bounds).is_empty(), "taslak: üst üste binen odalar yok sayılır")
+	check(PlanLogic.layout_from([[0, 0, 3, 2], [9, 1, 2, 2]], 2, bounds).is_empty(), "taslak: bahçenin dışına çıkan oda yok sayılır")
+	check(PlanLogic.layout_from([[0, 0, 0, 2], [4, 1, 2, 2]], 2, bounds).is_empty()
+			and PlanLogic.layout_from([[0, 0, "a", 2], [4, 1, 2, 2]], 2, bounds).is_empty()
+			and PlanLogic.layout_from("x", 2, bounds).is_empty(), "taslak: bozuk plan yok sayılır")
+
+	var board := {Vector2i(0, 1): {"type": "battery"}, Vector2i(5, 0): {"type": "bulb"}}
+	var left := ElectricLogic.restore(board, [
+		{"type": "wire_straight", "x": 1.0, "y": 1.0, "rot": 0.0, "closed": true},
+		{"type": "switch", "x": 2.0, "y": 1.0, "rot": 1.0, "closed": false},
+		{"type": "wire_straight", "x": 5.0, "y": 0.0, "rot": 0.0},  # lambanın karesi dolu
+		{"type": "wire_corner", "x": 6.0, "y": 0.0, "rot": 0.0},  # alan dışı
+		{"type": "wire_straight", "x": 3.0, "y": 1.0, "rot": 5.0},
+		{"type": "wire_straight", "x": 4.0, "y": 1.0, "rot": 0.0},  # tepside kalmadı
+		{"type": "bulb", "x": 4.0, "y": 2.0},  # kablo değil
+		{"type": "wire_corner", "x": "a", "y": 2.0},
+		"çöp",
+	], Vector2i(6, 4), {"wire_straight": 2, "wire_corner": 1, "switch": 1})
+	check(board.size() == 5 and left == {"wire_straight": 0, "wire_corner": 1, "switch": 0},
+			"taslak: devreden yalnızca eve uyan parçalar geri gelir")
+	check(board[Vector2i(2, 1)] == {"type": "switch", "rot": 1, "closed": false} and board[Vector2i(3, 1)]["rot"] == 1,
+			"taslak: anahtarın açık olduğu ve parçaların yönü hatırlanır")
+	check(ElectricLogic.pieces(board).size() == 3 and ElectricLogic.restore({}, null, Vector2i(6, 4), {"switch": 1}) == {"switch": 1},
+			"taslak: pil ve lamba kayda yazılmaz; kayıt yoksa tepsi dolu")
+
+	check(QuakeLogic.braces_from({"braces": [true, false, true], "heavy": true}, 3, 3) == [true, false, true], "taslak: destekler okunur")
+	check(QuakeLogic.braces_from({"braces": [true, true, true]}, 3, 2).is_empty(), "taslak: eldekinden çok destek yok sayılır")
+	check(QuakeLogic.braces_from({"braces": [true]}, 3, 3).is_empty() and QuakeLogic.braces_from({"braces": "x"}, 3, 3).is_empty()
+			and QuakeLogic.braces_from(null, 3, 3).is_empty(), "taslak: bölme sayısı tutmayan ya da bozuk destek kaydı yok sayılır")
+
+	# Plan: odayı başka odanın üstünde tutarken uygulama arka plana atılır.
+	var plan: Node2D = load("res://scenes/puzzles/plan.tscn").instantiate()
+	root.add_child(plan)
+	current_scene = plan
+	_stretch(plan, 0, Vector2i(4, 3))  # yatak odası 3x2
+	var kitchen: Rect2i = plan.rects[1]
+	var px: Rect2 = plan.room_px(kitchen)
+	plan._press(px.get_center())
+	plan._drag(px.get_center() + Vector2(Vector2i(2, 1) - kitchen.position) * plan.CELL)
+	nav.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	var draft: Variant = save.get_house_value(HOUSE, "plan_draft")
+	check(plan.going_to == "" and PlanLogic.overlaps_any(1, plan.rects) and typeof(draft) == TYPE_ARRAY
+			and draft[0] == [1, 1, 3, 2] and draft[1] == [kitchen.position.x, kitchen.position.y, 1, 1],
+			"taslak: uygulama arka plana atılınca plan saklanır; elde tutulan oda eski yerinde")
+	plan._release()
+	current_scene = null
+	plan.free()
+	save.load_game()  # uygulama kapanıp açıldı
+	plan = load("res://scenes/puzzles/plan.tscn").instantiate()
+	root.add_child(plan)
+	check(plan.rects[0] == Rect2i(1, 1, 3, 2) and plan.rects[1] == kitchen and not plan.solved,
+			"taslak: uygulama kapanıp açılınca plan kaldığı yerden sürer")
+
+	# Geçerli planla çıkılırsa plan bitmiş sayılmaz: çocuk dönünce kapı parlar.
+	var rooms := PlanLogic.auto_layout(plan.mins, plan.plot)
+	for i in rooms.size():
+		plan._apprentice_place(i, rooms[i])
+	current_scene = plan
+	nav.go_back()  # Android geri tuşu
+	current_scene = null
+	check(plan.going_to == Flow.TOWN and not save.is_puzzle_solved(HOUSE, "plan"), "taslak: geçerli plan kapıya dokunulmadan bitmiş sayılmaz")
+	plan.free()
+	plan = load("res://scenes/puzzles/plan.tscn").instantiate()
+	root.add_child(plan)
+	check(plan.solved and plan.rects == rooms, "taslak: dönünce plan hazır, kapı parlıyor")
+	plan._press(plan.door_pos())
+	plan._process(2.0)
+	check(save.is_puzzle_solved(HOUSE, "plan") and save.get_house_value(HOUSE, "plan_draft") == null
+			and save.get_house_value(HOUSE, "plan_layout", []).size() == 3, "taslak: ev yükselince plan biter, taslak silinir")
+	plan.free()
+
+	# Elektrik: parçalar, yönleri ve anahtarın durumu bırakıldığı gibi açılır.
+	var el: Node2D = load("res://scenes/puzzles/electric.tscn").instantiate()
+	root.add_child(el)
+	var solution: Array[Dictionary] = ElectricLogic.auto_solution(el.battery, el.bulbs, el.available)
+	for i in 4:
+		_place(el, solution[i]["piece"]["type"], solution[i]["cell"])
+	_place(el, "switch", Vector2i(3, 2))
+	_tap(el, Vector2i(3, 2))  # anahtarı aç
+	var board_before: Dictionary = el.board.duplicate(true)
+	var counts_before: Dictionary = el.counts.duplicate()
+	el._press(el.tray_pos(0))  # elinde bir kablo varken geri tuşuna basılır
+	current_scene = el
+	nav.go_back()
+	current_scene = null
+	check(el.going_to == Flow.TOWN and not save.is_puzzle_solved(HOUSE, "electric")
+			and save.get_house_value(HOUSE, "electric_draft", []).size() == 5, "taslak: yarım devre saklanır")
+	el.free()
+	save.load_game()
+	el = load("res://scenes/puzzles/electric.tscn").instantiate()
+	root.add_child(el)
+	check(el.board == board_before and el.counts == counts_before and not el.won,
+			"taslak: devre kaldığı yerden sürer; elde tutulan kablo tepsiye döner")
+	for i in range(4, solution.size()):
+		el._apprentice_place(solution[i])
+	el._press(Doodles.HOME_POS)
+	check(el.won and save.is_puzzle_solved(HOUSE, "electric") and save.get_house_value(HOUSE, "electric_draft") == null,
+			"taslak: lambalar yanınca elektrik biter, taslak silinir")
+	el.free()
+
+	# Deprem Masası: destekler ve çatı bırakıldığı gibi açılır.
+	var q: Node2D = load("res://scenes/puzzles/quake.tscn").instantiate()
+	root.add_child(q)
+	q._press(q.tray_pos(0))
+	q.drag_pos = q.bay_rect(2).get_center()
+	q._release()
+	q._press(q.roof_pos(true))
+	q._press(q.tray_pos(0))  # elinde bir destek varken geri tuşuna basılır
+	current_scene = q
+	nav.go_back()
+	current_scene = null
+	check(q.going_to == Flow.TOWN and save.get_house_value(HOUSE, "moved_in") != true, "taslak: yarım Deprem Masası'nda komşu taşınmaz")
+	q.free()
+	save.load_game()
+	q = load("res://scenes/puzzles/quake.tscn").instantiate()
+	root.add_child(q)
+	check(q.braces == [false, false, true] and q.heavy and q.remaining() == 2,
+			"taslak: destekler ve çatı kaldığı gibi; elde tutulan destek tepsiye döner")
+	q._press(q.roof_pos(false))
+	q._press(q.bay_rect(2).get_center())
+	q.drag_pos = q.bay_rect(1).get_center()
+	q._release()
+	q._press(q.button_pos())
+	_advance(q, 5.0)
+	current_scene = q
+	nav.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)  # damga ekrandayken uygulama kapatılır
+	current_scene = null
+	check(q.mode == q.Mode.SAFE and q.going_to == "" and save.get_house_value(HOUSE, "moved_in") == true
+			and save.get_house_value(HOUSE, "quake_draft") == null, "taslak: damga vurulduysa uygulama kapansa da komşu taşınır")
+	q.free()
+
+	# Bozuk kayıt bulmacayı bozmaz: baştan başlar.
+	save.data["houses"] = {HOUSE: {"plan_draft": "bozuk", "electric_draft": 5, "quake_draft": [true]}}
+	plan = load("res://scenes/puzzles/plan.tscn").instantiate()
+	root.add_child(plan)
+	el = load("res://scenes/puzzles/electric.tscn").instantiate()
+	root.add_child(el)
+	q = load("res://scenes/puzzles/quake.tscn").instantiate()
+	root.add_child(q)
+	check(plan.rects == PlanLogic.start_layout(3, plan.plot) and el.counts == el.available and q.braces == [false, false, false],
+			"taslak: bozuk kayıtla bulmacalar baştan başlar")
+	plan.free()
+	el.free()
+	q.free()
+	save.data["houses"] = {}
 
 
 func _advance(node: Node, seconds: float) -> void:

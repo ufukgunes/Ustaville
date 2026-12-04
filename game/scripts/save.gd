@@ -87,6 +87,12 @@ func get_house_value(house_id: String, key: String, default: Variant = null) -> 
 	return data["houses"].get(house_id, {}).get(key, default)
 
 
+## set_house_value gibi kaydetmez.
+func erase_house_value(house_id: String, key: String) -> void:
+	if data["houses"].has(house_id):
+		data["houses"][house_id].erase(key)
+
+
 func mark_moved_in(house_id: String, rewards: Array) -> void:
 	_house(house_id)["moved_in"] = true
 	for reward: Variant in rewards:

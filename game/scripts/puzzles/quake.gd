@@ -28,6 +28,7 @@ const LEVEL_SECONDS := 1.6
 const COLLAPSE_SECONDS := 2.6
 const AMPLITUDES: Array[float] = [8.0, 18.0, 32.0, 40.0, 48.0]
 const NEXT_SCENE := "res://scenes/house_play.tscn"
+const DRAFT_KEY := "quake_draft"  # kayıtta yarım kalan yerleşim
 
 const CREAM := Color("FFF6E9")
 const SIMIT := Color("C98A4B")
@@ -84,6 +85,12 @@ func _ready() -> void:
 	floors = shape.y
 	for i in columns * floors:
 		braces.append(false)
+	# Çocuk bulmacayı yarım bıraktıysa destekler ve çatı bıraktığı gibi durur.
+	var draft: Variant = Save.get_house_value(house_id, DRAFT_KEY)
+	var saved := QuakeLogic.braces_from(draft, braces.size(), budget)
+	if not saved.is_empty():
+		braces = saved
+		heavy = typeof(draft.get("heavy")) == TYPE_BOOL and draft["heavy"]
 	bay = fit_bay(columns, floors)
 
 	helper = HelperApprentice.new()
@@ -225,17 +232,30 @@ func _finish() -> void:
 func _save_solution() -> void:
 	var house := HouseData.get_house(house_id)
 	Save.set_house_value(house_id, "quake_layout", {"braces": braces.duplicate(), "heavy": heavy})
+	Save.erase_house_value(house_id, DRAFT_KEY)
 	Save.mark_puzzle_solved(house_id, "quake")
 	Save.mark_moved_in(house_id, house["rewards"])
 
 
-## Mahalleye döner (ev düğmesi ya da Android geri tuşu). Damga vurulduysa ev
-## bitmiş sayılır: komşu taşınır ve ödüller açılır.
-func go_home() -> void:
-	if going_to != "" or helper == null:
+## Şu an çıkılsa kaybolmaması gerekeni kaydeder (mahalleye dönerken ya da
+## uygulama arka plana atılırken). Damga vurulduysa ev bitmiş sayılır: komşu
+## taşınır ve ödüller açılır. Yoksa destekler ve çatı taslak olarak saklanır;
+## çocuk döndüğünde kaldığı yerden sürer. Elde tutulan destek tepsiye dönmüş sayılır.
+func checkpoint() -> void:
+	if helper == null or going_to != "":
 		return
 	if mode == Mode.SAFE:
 		_save_solution()
+		return
+	Save.set_house_value(house_id, DRAFT_KEY, {"braces": braces.duplicate(), "heavy": heavy})
+	Save.save_game()
+
+
+## Mahalleye döner (ev düğmesi ya da Android geri tuşu).
+func go_home() -> void:
+	if going_to != "" or helper == null:
+		return
+	checkpoint()
 	going_to = Flow.TOWN
 	set_process(false)
 	Sfx.play("tap")

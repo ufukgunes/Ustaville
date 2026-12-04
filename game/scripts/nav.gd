@@ -1,15 +1,23 @@
 extends Node
-## Android'in geri tuşu / geri hareketi (autoload: Nav).
+## Ekranlar arası ortak davranış (autoload: Nav): Android'in geri tuşu ve
+## uygulamanın arka plana atılması.
 ##
 ## Çocuk yanlışlıkla oyundan çıkmasın diye geri tuşu uygulamayı kapatmaz
 ## (project.godot: quit_on_go_back=false). Mahalle dışındaki her ekrandan
 ## mahalleye döner; mahallede hiçbir şey yapmaz. Sahnenin `go_home()` yöntemi
 ## varsa o çağrılır: sahne, çıkmadan önce kaydedeceğini kaydeder.
+##
+## Uygulama arka plana atılırken ya da kapatılırken sahnenin `checkpoint()`
+## yöntemi çağrılır: telefon uygulamayı arkada kapatsa bile yarım kalan bulmaca
+## kaybolmaz.
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
-		go_back()
+	match what:
+		NOTIFICATION_WM_GO_BACK_REQUEST:
+			go_back()
+		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST:
+			checkpoint()
 
 
 func go_back() -> void:
@@ -20,3 +28,11 @@ func go_back() -> void:
 		scene.go_home()
 	else:
 		get_tree().change_scene_to_file(Flow.TOWN)
+
+
+func checkpoint() -> void:
+	if not is_inside_tree():
+		return
+	var scene := get_tree().current_scene
+	if scene != null and scene.has_method("checkpoint"):
+		scene.checkpoint()

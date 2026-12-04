@@ -148,6 +148,48 @@ static func settle_neighbors(board: Dictionary, cell: Vector2i, grid: Vector2i) 
 	return turned
 
 
+## Tahtadaki kablo ve anahtarlar, kayda yazılacak biçimde:
+## [{"type", "x", "y", "rot", "closed"}]. Pil ve lambalar evin verisinden gelir.
+static func pieces(board: Dictionary) -> Array:
+	var result: Array = []
+	for cell: Vector2i in board:
+		var piece: Dictionary = board[cell]
+		if WIRE_TYPES.has(piece["type"]):
+			result.append({"type": piece["type"], "x": cell.x, "y": cell.y,
+					"rot": int(piece.get("rot", 0)), "closed": bool(piece.get("closed", true))})
+	return result
+
+
+## Kayıttaki yarım devreyi (pieces() çıktısı) tahtaya geri koyar ve tepside kalan
+## parça sayılarını döndürür. Bu eve uymayan parça atlanır: alan dışında, dolu
+## karede ya da o türden tepside kalmamışsa.
+static func restore(board: Dictionary, saved: Variant, grid: Vector2i, available: Dictionary) -> Dictionary:
+	var counts := available.duplicate()
+	if typeof(saved) != TYPE_ARRAY:
+		return counts
+	for item: Variant in saved:
+		if typeof(item) != TYPE_DICTIONARY:
+			continue
+		var x: Variant = item.get("x")
+		var y: Variant = item.get("y")
+		var rot: Variant = item.get("rot", 0)
+		if not (_is_number(x) and _is_number(y) and _is_number(rot)):
+			continue
+		var type := str(item.get("type", ""))
+		var cell := Vector2i(int(x), int(y))
+		if not WIRE_TYPES.has(type) or int(counts.get(type, 0)) <= 0 or board.has(cell) \
+				or cell.x < 0 or cell.y < 0 or cell.x >= grid.x or cell.y >= grid.y:
+			continue
+		var open: bool = typeof(item.get("closed")) == TYPE_BOOL and not item["closed"]
+		board[cell] = {"type": type, "rot": posmod(int(rot), 4), "closed": not open}
+		counts[type] = int(counts[type]) - 1
+	return counts
+
+
+static func _is_number(value: Variant) -> bool:
+	return typeof(value) == TYPE_INT or typeof(value) == TYPE_FLOAT
+
+
 ## Çırağın çözümü: pil ve lambaları çevreleyen dikdörtgenin kenarından geçen
 ## halka. Saat yönünde sıralı [{"cell", "piece"}] döner; kuramazsa boş dizi.
 static func auto_solution(battery: Vector2i, bulbs: Array[Vector2i], available: Dictionary) -> Array[Dictionary]:

@@ -14,6 +14,7 @@ const HANDLE_RADIUS := 60.0
 const DOOR_RADIUS := 90.0
 const BUILD_SECONDS := 1.6
 const NEXT_SCENE := "res://scenes/puzzles/electric.tscn"
+const DRAFT_KEY := "plan_draft"  # kayıtta yarım kalan yerleşim
 
 const CREAM := Color("FFF6E9")
 const SIMIT := Color("C98A4B")
@@ -71,6 +72,11 @@ func _ready() -> void:
 		types.append(str(room["type"]))
 		mins.append(int(room["min_cells"]))
 	rects = PlanLogic.start_layout(types.size(), plot)
+	# Çocuk bulmacayı yarım bıraktıysa odalar bıraktığı gibi durur.
+	var draft := PlanLogic.layout_from(Save.get_house_value(house_id, DRAFT_KEY),
+			types.size(), Rect2i(-MARGIN, plot + MARGIN * 2))
+	if not draft.is_empty():
+		rects = draft
 	order.assign(range(types.size()))
 	show_numbers = bool(HouseData.variant_for(house_id, Save.data["age_group"]).get("show_numbers", false))
 
@@ -266,17 +272,33 @@ func _save_solution() -> void:
 		var r := rects[i]
 		layout.append({"type": types[i], "x": r.position.x, "y": r.position.y, "w": r.size.x, "h": r.size.y})
 	Save.set_house_value(house_id, "plan_layout", layout)
+	Save.erase_house_value(house_id, DRAFT_KEY)
 	Save.mark_puzzle_solved(house_id, "plan")
 
 
-## Mahalleye döner (ev düğmesi ya da Android geri tuşu). Plan o an geçerliyse
-## kaydedilir: çocuk döndüğünde ev sıradaki bulmacadan devam eder. İnşaat
-## başladıysa beklenir; o zaten sıradaki sahneye geçer.
+## Şu an çıkılsa kaybolmaması gerekeni kaydeder (mahalleye dönerken ya da
+## uygulama arka plana atılırken). Odalar taslak olarak saklanır; çocuk
+## döndüğünde kaldığı yerden sürer. Plan geçerli olsa bile kapıya dokunulmadan
+## bitmiş sayılmaz: çocuk evin yükselişini kaçırmasın.
+func checkpoint() -> void:
+	if helper == null or going_to != "":
+		return
+	if mode == Mode.BUILDING:  # kapıya dokunuldu: plan bitti
+		_save_solution()
+		return
+	var layout := rects.duplicate()
+	if active >= 0 and PlanLogic.overlaps_any(active, rects):
+		layout[active] = drag_start  # elindeki oda bırakılsa eski yerine dönerdi
+	Save.set_house_value(house_id, DRAFT_KEY, PlanLogic.layout_to(layout))
+	Save.save_game()
+
+
+## Mahalleye döner (ev düğmesi ya da Android geri tuşu). İnşaat başladıysa
+## beklenir; o zaten sıradaki sahneye geçer.
 func go_home() -> void:
 	if going_to != "" or mode == Mode.BUILDING:
 		return
-	if solved and mode == Mode.IDLE:
-		_save_solution()
+	checkpoint()
 	going_to = Flow.TOWN
 	Sfx.play("tap")
 	get_tree().change_scene_to_file(going_to)

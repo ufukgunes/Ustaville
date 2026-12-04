@@ -61,6 +61,37 @@ static func start_layout(count: int, plot: Vector2i) -> Array[Rect2i]:
 	return result
 
 
+## Yarım kalan yerleşimi kayda yazılacak biçime çevirir: [[x, y, en, boy], ...].
+static func layout_to(rects: Array[Rect2i]) -> Array:
+	var result: Array = []
+	for r in rects:
+		result.append([r.position.x, r.position.y, r.size.x, r.size.y])
+	return result
+
+
+## Kayıttaki yarım yerleşimi odalara çevirir. Bu eve uymuyorsa (oda sayısı
+## farklı, bir oda `bounds` dışında ya da odalar üst üste) boş dizi döner ve
+## bulmaca baştan başlar.
+static func layout_from(value: Variant, count: int, bounds: Rect2i) -> Array[Rect2i]:
+	var result: Array[Rect2i] = []
+	if typeof(value) != TYPE_ARRAY or value.size() != count:
+		return result
+	for item: Variant in value:
+		if typeof(item) != TYPE_ARRAY or item.size() != 4:
+			return []
+		for n: Variant in item:
+			if typeof(n) != TYPE_INT and typeof(n) != TYPE_FLOAT:
+				return []
+		var r := Rect2i(int(item[0]), int(item[1]), int(item[2]), int(item[3]))
+		if r.size.x < 1 or r.size.y < 1 or not bounds.encloses(r):
+			return []
+		result.append(r)
+	for i in result.size():
+		if overlaps_any(i, result):
+			return []
+	return result
+
+
 ## Çırağın yerleşimi: odaları sol üstten başlayıp yan yana dizer.
 ## Sığdıramazsa boş dizi döner.
 static func auto_layout(mins: Array[int], plot: Vector2i) -> Array[Rect2i]:

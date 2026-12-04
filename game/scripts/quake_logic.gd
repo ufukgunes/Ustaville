@@ -21,6 +21,20 @@ static func count(braces: Array[bool]) -> int:
 	return braces.count(true)
 
 
+## Kayıttaki yarım yerleşimin ({"braces": [...], "heavy": bool}) destekleri.
+## Bu eve uymuyorsa (bölme sayısı farklı ya da eldekinden çok destek) boş dizi.
+static func braces_from(saved: Variant, bays: int, budget: int) -> Array[bool]:
+	var result: Array[bool] = []
+	if typeof(saved) != TYPE_DICTIONARY or typeof(saved.get("braces")) != TYPE_ARRAY \
+			or saved["braces"].size() != bays:
+		return result
+	for brace: Variant in saved["braces"]:
+		result.append(typeof(brace) == TYPE_BOOL and brace)
+	if count(result) > budget:
+		result.clear()
+	return result
+
+
 ## Bölmeleri katlara ayırır; ilk satır zemin kattır.
 static func floor_rows(braces: Array[bool], columns := 0) -> Array[Array]:
 	var rows: Array[Array] = []
