@@ -8,12 +8,12 @@
 
 ## Genel İlerleme Durumu
 
-- [ ] **Aşama 1 (P1): Performans & Pil Optimizasyonu** — *Kısmen.* `queue_redraw()` durgun ekranda koşullu (Deprem Masası hariç, bkz. §1). **Eksik:** `application/run/low_processor_mode` kapalı; açılmadıkça Godot her karede yine çizer, pil kazancı küçüktür.
+- [x] **Aşama 1 (P1): Performans & Pil Optimizasyonu** — *Tamamlandı.* Koşullu `queue_redraw()` + `low_processor_mode` açık; durgun ekranda kare üretilmez. Masaüstünde ölçüldü (bkz. §1). Telefonda akıcılık henüz denenmedi.
 - [x] **Aşama 2 (P1): Güvenli Alan Desteği (Safe Area)** — *Tamamlandı* (`Doodles.safe_margins()`, yalnızca mobilde; gerçek çentikli cihazda henüz denenmedi).
-- [x] **Aşama 3 (P2): Bellek Yönetimi ve Temizlik** — *Tamamlandı.* Sızıntının kaynağı dokular değil, test bitince hâlâ çalan sesti (`rumble.wav`); smoke testi çıkışta sesleri durdurur.
+- [x] **Aşama 3 (P2): Bellek Yönetimi ve Temizlik** — *Büyük ölçüde.* Sızıntının kaynağı dokular değil, test bitince hâlâ çalan sesti. Uyarı artık seyrek (~8 çalıştırmada 1); kalanı motorun kapanışındaki ses yarışı, oyunu etkilemez.
 - [ ] **Aşama 4 (P2): Ses & Atmosfer** — *Yapılmadı.* Müzik dosyası olmadığı için BGM kodu ve ebeveyn panelindeki "Müzik" düğmesi kaldırıldı (bkz. §4). Çırağın sesli gelişi (`apprentice_hey`) bu yol haritasından önce zaten vardı.
 - [ ] **Aşama 5 (P3): Ebeveyn Paneli & Erişilebilirlik** — *Kısmen.* Panel teması yapıldı. 2 parmak kapı toleransı **yapılmadı** (`FINGERS := 3`) ve karar bekliyor: 2 parmağı çocuklar da kolayca yapar, kapının amacı zayıflar.
-- [ ] **Aşama 6 (P3): Yeni İçerik — 3. Ev** (`house_003_*.json` — *Görsel varlık üretimi bekliyor: 3. komşunun sprite'ı art/prompts üzerinden üretilip onaylandığında JSON verisi eklenecek*)
+- [ ] **Aşama 6 (P3): Yeni İçerik — 3. Ev** — *Görsel onayı bekliyor.* Mucit komşu: prompt yazıldı, 2 ham aday üretildi, ev verisi `data/drafts/house_003_mucit.json` olarak hazır ve doğrulandı (bkz. §6).
 - [x] **Aşama 7 (P3): Geliştirici Araçları** (`tools/export.ps1` Godot yolu esnekliği) — *Tamamlandı*
 
 ---
@@ -26,7 +26,9 @@
 - **Uygulama:** Sadece aktif bir animasyon (ör. hoplama, sallanma, akım animasyonu, parçacık) veya kullanıcı dokunma/sürükleme etkileşimi varken çizim tetiklenecek; durgun ekranda çizim duracak.
 - **Doğrulama:** `smoke.gd` testleri hatasız geçmeli, animasyonlar ve etkileşimler akıcı kalmalıdır.
 - **Not:** Bir sahneyi koşullu çizime geçirmeden önce `_draw()` içinde `time` kullanan her şeye bak; o animasyonun koşulu da redraw koşuluna girmeli. Deprem Masası'nda IDLE'da bile "bana bas" halkası attığı için orada her karede çizim sürer. Testler görüntüye bakmadığı için donan animasyonu yakalamaz.
-- **Kalan iş:** `low_processor_mode` açılırsa durgun ekranda çizim gerçekten durur; açmadan önce yukarıdaki notu her sahne için yeniden kontrol et.
+- **Durum:** `low_processor_mode` açık. Bütün sahnelerin `_draw()`'ı tarandı; plan bulmacasında taşan odaya kızan kedi de donuyordu, düzeltildi. Pencere boyutu değişince `Nav` geçerli sahneyi yeniden çizdirir. Masaüstünde iki kare karşılaştırılarak ölçüldü: bekleyen komşu, Deprem Masası halkası, plan, istek kartı akıyor; herkesin taşındığı mahalle ve boş serbest mod duruyor.
+- **Dikkat:** Bu modda çizilecek yeni şey yoksa `RenderingServer.frame_post_draw` gelmez. `tests/shots.gd` bu yüzden modu kapatır. Yeni bir görüntü/kare bekleyen kod yazarken bunu unutma.
+- **Kalan iş:** Gerçek telefonda animasyonların akıcılığı denenmeli.
 
 ---
 
@@ -43,6 +45,7 @@
 - **Hedef Dosyalar:** `game/scripts/doodles.gd`, `game/tests/smoke.gd`, sahnelerin `_exit_tree()` metotları.
 - **Uygulama:** `--verbose` ile bakıldı: sızan nesne `AudioStreamWAV` / `res://audio/rumble.wav`, yani test bitince çalmaya devam eden ses. Smoke testi çıkışta `Sfx` çalıcılarını durdurup akışlarını bırakır. `Doodles.clear_cache()` de test sonunda çağrılır.
 - **Doğrulama:** Headless smoke testinde leak uyarısı minimize edilmeli veya tamamen kalkmalıdır.
+- **Durum:** Test sonunda kalan sahne kapatılır, sesler durdurulur ve 0,2 sn beklenir (başsız modda kareler anında geçtiği için kare beklemek yetmiyordu). Uyarı ~8 çalıştırmada 1 kez hâlâ çıkıyor; `Sfx._exit_tree()`'de durdurmak işe yaramadı. Oyunu etkilemez, öncelik düşük.
 
 ---
 
@@ -73,6 +76,12 @@
 - **Hedef Dosyalar:** `data/houses/house_003_*.json`, `game/tests/smoke.gd`.
 - **Uygulama:** Yeni komşu ve istek kartı verisi oluşturulacak, çırağın üç bulmacayı da çözebildiği `validate()` ile doğrulanacak.
 - **Doğrulama:** `smoke.gd` tüm evlerin yüklenmesini ve tamamlanabilmesini doğrulayacaktır.
+- **Durum (taslak hazır, görsel onayı bekliyor):**
+  - Komşu: mucit (`art/prompts/characters/komsu_mucit.md`). Ham adaylar `art/raw/characters/komsu_mucit_*.png`; önerilen `_0` (saçta kopuk kıvrım daha az). Ayak altındaki mor gölge temizlikte silinmeli.
+  - Veri: `data/drafts/house_003_mucit.json` — oyun okumaz. Tek kat, 4 oda (oturma 8, mutfak 4, yatak 6, banyo 3); elektrik 7x4, 4 lamba; deprem 4 şiddet, 3 destek. Hafif çatı 3 destekle ayakta kalır, ağır çatı kalamaz: çocuğun asıl kararı çatı seçimi.
+  - Neden tek kat: iki katlı evde zemin kat iki kat yük taşır; iki bölmeli katın dayanımı en fazla 5 olduğundan 4. şiddette hiçbir yerleşim ayakta kalamıyor (`validate()` reddetti).
+  - Geçici komşu görseliyle bütün sahneler denendi; ekrana sığıyor.
+- **Kalan adımlar:** aday onayı → `gen.ps1 approve ... komsu_mucit --character` → `gen.ps1 cutout` → `game/assets/komsu_mucit.png` → JSON'u `data/houses/`'a taşı → smoke testi ve `shots.gd`.
 
 ---
 
@@ -85,10 +94,11 @@
 
 ## Gerçekleştirilen Değişiklikler
 
-1. **Performans (queue_redraw):** `free_build.gd`, `house_play.gd`, `town.gd`, `plan.gd`, `electric.gd`, `parent_gate.gd` dosyalarında `queue_redraw()` koşullu. `quake.gd` geri alındı: koşullu çizim IDLE'daki "bana bas" halkasını donduruyordu.
+1. **Performans:** Koşullu `queue_redraw()` (`free_build`, `house_play`, `town`, `plan`, `electric`, `parent_gate`) ve `low_processor_mode`. `quake.gd` her karede çizer: IDLE'daki "bana bas" halkası koşullu çizimde donuyordu. Plan'da taşan odaya kızan kedinin donması düzeltildi. Pencere boyutu değişince sahne yeniden çizilir.
 2. **Güvenli Alan:** `Doodles.safe_margins()` ile ev düğmesi ve ebeveyn kapısı çentikten kaçar. İlk sürümdeki birim hatası (fiziksel piksel ile sahne birimi karışıyordu) ve görünmeyen ikinci ev düğmesi dokunma alanı düzeltildi.
-3. **Bellek & Temizlik:** Smoke testi çıkışta sesleri durdurur; sızıntı uyarısı yok.
+3. **Bellek & Temizlik:** Smoke testi çıkışta sahneyi kapatıp sesi durdurur; uyarı seyrek.
 4. **Ses & BGM:** Geri alındı (bkz. §4). `save.gd` içindeki `_migrate` eksik ayar anahtarlarını varsayılanla doldurmaya devam eder.
 5. **Ebeveyn Paneli:** Palete uygun `StyleBoxFlat` buton teması.
-6. **Araçlar:** `tools/export.ps1` Godot'yu `-Godot`, `GODOT_BIN`, `PATH` ve varsayılan yol sırasıyla arar.
-7. **Testler:** `smoke.gd` TAMAM (0 hata), çıkışta sızıntı uyarısı yok.
+6. **Araçlar:** `tools/export.ps1` Godot'yu `-Godot`, `GODOT_BIN`, `PATH` ve varsayılan yol sırasıyla arar. `build/ustaville-debug.apk` üretildi (67 MB; çoğu iki mimarinin Godot kütüphanesi).
+7. **Plan (8-10 yaş):** Sayı etiketleri odanın içinde, krem zeminde; dar odada iki satıra bölünür, birbirine ve kapıya binmez. 3. ev denenirken bulundu.
+8. **Testler:** `smoke.gd` TAMAM (0 hata).
