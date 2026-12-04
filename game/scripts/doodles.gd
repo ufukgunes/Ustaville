@@ -26,7 +26,8 @@ const ROOM_COLORS := {
 static var _textures: Dictionary = {}
 
 
-## Onbellekteki dokulari serbest birakir (sahne degisimlerinde veya test bitiminde).
+## Önbellekteki dokuları bırakır. Yalnızca test bitiminde çağrılır: oyunda
+## önbellek bilerek tutulur (yukarıdaki açıklamaya bak).
 static func clear_cache() -> void:
 	_textures.clear()
 

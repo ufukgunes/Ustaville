@@ -8,11 +8,11 @@
 
 ## Genel İlerleme Durumu
 
-- [x] **Aşama 1 (P1): Performans & Pil Optimizasyonu** (`queue_redraw()` çağrılarının koşullu hale getirilmesi) — *Tamamlandı*
-- [x] **Aşama 2 (P1): Güvenli Alan Desteği (Safe Area)** (Çentik, kamera deliği ve köşe yuvarlatmaları) — *Tamamlandı*
-- [x] **Aşama 3 (P2): Bellek Yönetimi ve Temizlik** (Statik doku önbelleği ve ObjectDB sızıntıları) — *Tamamlandı*
-- [x] **Aşama 4 (P2): Ses & Atmosfer** (BGM alt yapısı, ebeveyn sessize alma ayarı, çırak sesli gelişi) — *Tamamlandı*
-- [x] **Aşama 5 (P3): Ebeveyn Paneli & Erişilebilirlik** (Panel teması ve 2 parmak kapı toleransı) — *Tamamlandı*
+- [ ] **Aşama 1 (P1): Performans & Pil Optimizasyonu** — *Kısmen.* `queue_redraw()` durgun ekranda koşullu (Deprem Masası hariç, bkz. §1). **Eksik:** `application/run/low_processor_mode` kapalı; açılmadıkça Godot her karede yine çizer, pil kazancı küçüktür.
+- [x] **Aşama 2 (P1): Güvenli Alan Desteği (Safe Area)** — *Tamamlandı* (`Doodles.safe_margins()`, yalnızca mobilde; gerçek çentikli cihazda henüz denenmedi).
+- [x] **Aşama 3 (P2): Bellek Yönetimi ve Temizlik** — *Tamamlandı.* Sızıntının kaynağı dokular değil, test bitince hâlâ çalan sesti (`rumble.wav`); smoke testi çıkışta sesleri durdurur.
+- [ ] **Aşama 4 (P2): Ses & Atmosfer** — *Yapılmadı.* Müzik dosyası olmadığı için BGM kodu ve ebeveyn panelindeki "Müzik" düğmesi kaldırıldı (bkz. §4). Çırağın sesli gelişi (`apprentice_hey`) bu yol haritasından önce zaten vardı.
+- [ ] **Aşama 5 (P3): Ebeveyn Paneli & Erişilebilirlik** — *Kısmen.* Panel teması yapıldı. 2 parmak kapı toleransı **yapılmadı** (`FINGERS := 3`) ve karar bekliyor: 2 parmağı çocuklar da kolayca yapar, kapının amacı zayıflar.
 - [ ] **Aşama 6 (P3): Yeni İçerik — 3. Ev** (`house_003_*.json` — *Görsel varlık üretimi bekliyor: 3. komşunun sprite'ı art/prompts üzerinden üretilip onaylandığında JSON verisi eklenecek*)
 - [x] **Aşama 7 (P3): Geliştirici Araçları** (`tools/export.ps1` Godot yolu esnekliği) — *Tamamlandı*
 
@@ -25,13 +25,15 @@
 - **Hedef Dosyalar:** `game/scripts/town.gd`, `game/scripts/free_build.gd`, `game/scripts/puzzles/plan.gd`, `game/scripts/puzzles/electric.gd`, `game/scripts/puzzles/quake.gd`, `game/scripts/house_play.gd`.
 - **Uygulama:** Sadece aktif bir animasyon (ör. hoplama, sallanma, akım animasyonu, parçacık) veya kullanıcı dokunma/sürükleme etkileşimi varken çizim tetiklenecek; durgun ekranda çizim duracak.
 - **Doğrulama:** `smoke.gd` testleri hatasız geçmeli, animasyonlar ve etkileşimler akıcı kalmalıdır.
+- **Not:** Bir sahneyi koşullu çizime geçirmeden önce `_draw()` içinde `time` kullanan her şeye bak; o animasyonun koşulu da redraw koşuluna girmeli. Deprem Masası'nda IDLE'da bile "bana bas" halkası attığı için orada her karede çizim sürer. Testler görüntüye bakmadığı için donan animasyonu yakalamaz.
+- **Kalan iş:** `low_processor_mode` açılırsa durgun ekranda çizim gerçekten durur; açmadan önce yukarıdaki notu her sahne için yeniden kontrol et.
 
 ---
 
 ### 2. Cihaz Uyumu: Display Safe Area (P1)
 - **Neden:** Yeni nesil telefon ve tabletlerdeki ekran çentiği (notch), kamera delikleri ve yuvarlatılmış köşeler sol üstteki ev butonunun (`Doodles.HOME_POS`) veya sağ üstteki ebeveyn kapısının üzerine gelebilir.
 - **Hedef Dosyalar:** `game/scripts/doodles.gd`, `game/scripts/parent_gate.gd`, `game/scripts/town.gd`.
-- **Uygulama:** `DisplayServer.get_display_safe_area()` fonksiyonu ile ekran sınırları tespit edilecek, butonlar güvenli bölge sınırları içine göre otomatik kaydırılacak.
+- **Uygulama:** `Doodles.safe_margins()` güvenli alanı fiziksel pikselden sahne birimine çevirir (pencere konumu çıkarılır, görüntü alanı ölçeğine bölünür). Ev düğmesi sol/üst, ebeveyn kapısı sağ/üst payla kayar. Masaüstünde sıfır döner, çünkü orada güvenli alan pencereye değil ekrana göredir.
 - **Doğrulama:** `smoke.gd` testindeki ekran şekli/oranı testleri (`_test_screen_shapes`) geçmeli, farklı en/boy oranlarında dokunma alanları doğru eşleşmelidir.
 
 ---
@@ -39,7 +41,7 @@
 ### 3. Kod Sağlığı & Bellek: Statik Önbellek ve Sızıntı Temizliği (P2)
 - **Neden:** `tests/smoke.gd` çıkışında `ObjectDB instances were leaked at exit` ve kaynak sızıntısı uyarısı alınmaktadır. `Doodles._textures` statik sözlüğü kaynakları serbest bırakmamaktadır.
 - **Hedef Dosyalar:** `game/scripts/doodles.gd`, `game/tests/smoke.gd`, sahnelerin `_exit_tree()` metotları.
-- **Uygulama:** `Doodles.clear_cache()` temizleme fonksiyonu eklenmeli veya doku yaşam döngüleri kontrol altına alınmalı; test sonunda sızıntılar sıfırlanmalıdır.
+- **Uygulama:** `--verbose` ile bakıldı: sızan nesne `AudioStreamWAV` / `res://audio/rumble.wav`, yani test bitince çalmaya devam eden ses. Smoke testi çıkışta `Sfx` çalıcılarını durdurup akışlarını bırakır. `Doodles.clear_cache()` de test sonunda çağrılır.
 - **Doğrulama:** Headless smoke testinde leak uyarısı minimize edilmeli veya tamamen kalkmalıdır.
 
 ---
@@ -51,6 +53,7 @@
   - `Sfx` içine döngüsel BGM desteği ve ebeveyn ayarlarında `mute_bgm` opsiyonu.
   - Çırak teklif verdiğinde `apprentice_hey.wav` çalınması ve animasyonla belirmesi.
 - **Doğrulama:** `smoke.gd` testlerinde kayıt ve ayar testleri korunmalı, ses çağrıları test edilmelidir.
+- **Durum:** İlk denemede BGM kodu ve paneldeki "Müzik" düğmesi eklendi, ama `play_bgm()` hiçbir yerden çağrılmıyordu, müzik dosyası yoktu ve döngü ayarı yapılmamıştı. Düğme ebeveyne hiçbir şey yapmayan bir seçenek sunduğu için kaldırıldı. Yeniden yapılacaksa sıra: önce döngüye uygun bir `game/audio/bgm.ogg` (import'ta loop açık) → `town.gd` ve sahnelerden `Sfx.play_bgm()` çağrısı → sonra panel düğmesi ve `mute_bgm` ayarı.
 
 ---
 
@@ -61,6 +64,7 @@
   - Ebeveyn paneline Ustaville paletine (Krem, Simit, Zeytin, Tuğla) uygun stil ve tipografi eklenmesi.
   - Yetişkin kapısında 2 parmakla 3 saniye basılı tutma seçeneğinin de desteklenmesi.
 - **Doğrulama:** `smoke.gd` içindeki `_test_parent()` testleri güncellenip doğrulanmalıdır.
+- **Durum:** Tema yapıldı. 2 parmak seçeneği yapılmadı; önce karar gerekiyor (2 parmak çocuklar için de kolay, kapının amacını zayıflatır).
 
 ---
 
@@ -79,12 +83,12 @@
 
 ---
 
-## Gerçekleştirilen Değişiklikler ve Commit Özeti
+## Gerçekleştirilen Değişiklikler
 
-1. **Performans (queue_redraw):** `free_build.gd`, `house_play.gd`, `town.gd`, `plan.gd`, `electric.gd`, `quake.gd`, `parent_gate.gd` dosyalarında `queue_redraw()` çağrıları koşullu hale getirildi.
-2. **Güvenli Alan (Safe Area):** `doodles.gd`, `town.gd`, `free_build.gd` üzerinde çentik ve kamera deliği koruması uygulandı.
-3. **Bellek & Temizlik:** `Doodles.clear_cache()` eklendi; smoke testinde çıkış sızıntıları temizlendi.
-4. **Ses & BGM:** `sfx.gd` içine döngüsel BGM oynatıcısı, `save.gd` içine `mute_bgm` ayarı ve `_migrate` koruması eklendi.
-5. **Ebeveyn Paneli:** `parent_panel.gd` Ustaville tasarım paletine uygun `StyleBoxFlat` buton stiline geçirildi ve müzik açma/kapama seçeneği eklendi.
-6. **Araçlar:** `tools/export.ps1` Godot çalıştırılabilir dosyasını dinamik tespit edecek şekilde esnetildi.
-7. **Testler:** `smoke.gd` testleri yeni özelliklerle güncellendi ve tüm testlerin TAMAM (0 hata) ile geçtiği doğrulandı.
+1. **Performans (queue_redraw):** `free_build.gd`, `house_play.gd`, `town.gd`, `plan.gd`, `electric.gd`, `parent_gate.gd` dosyalarında `queue_redraw()` koşullu. `quake.gd` geri alındı: koşullu çizim IDLE'daki "bana bas" halkasını donduruyordu.
+2. **Güvenli Alan:** `Doodles.safe_margins()` ile ev düğmesi ve ebeveyn kapısı çentikten kaçar. İlk sürümdeki birim hatası (fiziksel piksel ile sahne birimi karışıyordu) ve görünmeyen ikinci ev düğmesi dokunma alanı düzeltildi.
+3. **Bellek & Temizlik:** Smoke testi çıkışta sesleri durdurur; sızıntı uyarısı yok.
+4. **Ses & BGM:** Geri alındı (bkz. §4). `save.gd` içindeki `_migrate` eksik ayar anahtarlarını varsayılanla doldurmaya devam eder.
+5. **Ebeveyn Paneli:** Palete uygun `StyleBoxFlat` buton teması.
+6. **Araçlar:** `tools/export.ps1` Godot'yu `-Godot`, `GODOT_BIN`, `PATH` ve varsayılan yol sırasıyla arar.
+7. **Testler:** `smoke.gd` TAMAM (0 hata), çıkışta sızıntı uyarısı yok.

@@ -3,7 +3,6 @@ extends Control
 ##   - Her evde hangi bulmacaların çözüldüğü
 ##   - Yaş grubu: 6-7 (sayısız) / 8-10 (sayılı)
 ##   - Deprem Masası'nı gizle (CLAUDE.md §8.4)
-##   - Müzik: Açık / Kapalı
 ##   - İlerlemeyi sıfırla (iki kez basınca; test oturumları arasında işe yarar)
 
 const CREAM := Color("FFF6E9")
@@ -16,7 +15,6 @@ const PUZZLE_NAMES := {"plan": "Plan", "electric": "Elektrik", "quake": "Deprem 
 var progress_label: Label
 var age_button: Button
 var quake_button: Button
-var bgm_button: Button
 var reset_button: Button
 var reset_armed := false
 var going_to := ""
@@ -39,8 +37,6 @@ func _ready() -> void:
 	box.add_child(age_button)
 	quake_button = _button("", toggle_quake)
 	box.add_child(quake_button)
-	bgm_button = _button("", toggle_bgm)
-	box.add_child(bgm_button)
 	reset_button = _button("", reset_progress)
 	box.add_child(reset_button)
 	box.add_child(_button("Mahalleye dön", go_town))
@@ -55,7 +51,6 @@ func refresh() -> void:
 	progress_label.text = "\n".join(progress_lines())
 	age_button.text = "Yaş grubu: %s" % Save.data["age_group"]
 	quake_button.text = "Deprem Masası: %s" % ("gizli" if Save.data["settings"].get("hide_quake", false) else "açık")
-	bgm_button.text = "Müzik: %s" % ("kapalı" if Save.data["settings"].get("mute_bgm", false) else "açık")
 	reset_button.text = "Emin misiniz? Sıfırlamak için tekrar basın" if reset_armed else "İlerlemeyi sıfırla"
 
 
@@ -81,13 +76,6 @@ func cycle_age() -> void:
 func toggle_quake() -> void:
 	Save.data["settings"]["hide_quake"] = not Save.data["settings"].get("hide_quake", false)
 	Save.save_game()
-	_disarm_and_refresh()
-
-
-func toggle_bgm() -> void:
-	Save.data["settings"]["mute_bgm"] = not Save.data["settings"].get("mute_bgm", false)
-	Save.save_game()
-	Sfx.update_bgm_state()
 	_disarm_and_refresh()
 
 
