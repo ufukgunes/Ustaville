@@ -88,7 +88,7 @@ func bubble_rect() -> Rect2:
 
 func _draw() -> void:
 	var cx := center_x()
-	Doodles.sprite(self, neighbor, Vector2(cx - 560.0, 1010.0), 760.0)
+	Doodles.sprite_fit(self, neighbor, Vector2(cx - 590.0, 1010.0), Vector2(700.0, 760.0))
 
 	var bubble := bubble_rect()
 	var tail := PackedVector2Array([bubble.position + Vector2(0, 330), bubble.position + Vector2(-110, 420), bubble.position + Vector2(0, 430)])

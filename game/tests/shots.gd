@@ -131,7 +131,95 @@ func _run() -> void:
 	var fb: Node2D = load("res://scenes/free_build.tscn").instantiate()
 	root.add_child(fb)
 	await _shot("serbest_mod")
+	fb.free()
+
+	await _family_house(save)
 	quit()
+
+
+## İkinci ev (aile, iki kat): her sahneden bir görüntü.
+func _family_house(save: Node) -> void:
+	var house_data: Node = root.get_node("HouseData")
+	var first: String = house_data.ids()[0]
+	var id: String = house_data.ids()[1]
+	save.data["houses"] = {first: {"moved_in": true, "quake_layout": {"heavy": true}}}
+	save.data["unlocked"] = ["slide", "disco_ball"]
+	var town: Node2D = load("res://scenes/town.tscn").instantiate()
+	root.add_child(town)
+	await _shot("aile_1_mahalle_istek")
+	town.free()
+
+	house_data.current_id = id
+	var card: Node2D = load("res://scenes/request_card.tscn").instantiate()
+	root.add_child(card)
+	card.time = 3.0
+	await _shot("aile_2_istek_karti")
+	card.free()
+
+	var plan: Node2D = load("res://scenes/puzzles/plan.tscn").instantiate()
+	root.add_child(plan)
+	await _shot("aile_3_plan_baslangic")
+	var rooms := PlanLogic.auto_layout(plan.mins, plan.plot)
+	for i in rooms.size():
+		plan.rects[i] = rooms[i]
+	plan._refresh()
+	await _shot("aile_4_plan_cozuldu")
+	var layout: Array = []
+	for i in rooms.size():
+		layout.append({"type": plan.types[i], "x": rooms[i].position.x, "y": rooms[i].position.y, "w": rooms[i].size.x, "h": rooms[i].size.y})
+	plan.free()
+
+	var el: Node2D = load("res://scenes/puzzles/electric.tscn").instantiate()
+	root.add_child(el)
+	var solution := ElectricLogic.auto_solution(el.battery, el.bulbs, el.available)
+	for i in 5:
+		el._apprentice_place(solution[i])
+	await _shot("aile_5_elektrik_yarim")
+	for i in range(5, solution.size()):
+		el._apprentice_place(solution[i])
+	el._process(2.0)
+	await _shot("aile_6_elektrik_parti")
+	el.free()
+
+	var q: Node2D = load("res://scenes/puzzles/quake.tscn").instantiate()
+	root.add_child(q)
+	q.set_process(false)
+	q.braces.assign([true, true, true, false, false, false])
+	q.hint = {"bay": 4}
+	q.help_visible = true
+	q.queue_redraw()
+	await _shot("aile_7_deprem_ipucu")
+	q.hint = {}
+	q.help_visible = false
+	q.heavy = true
+	q._start_shake()
+	q._process(2.2)
+	q._process(1.0)
+	await _shot("aile_8_deprem_cokme")
+	q.heavy = false
+	q.braces.assign([true, true, true, false, true, false])
+	q.mode = q.Mode.SAFE
+	q.t = 1.0
+	q.queue_redraw()
+	await _shot("aile_9_deprem_damga")
+	q.free()
+
+	save.data["houses"][id] = {"moved_in": true, "plan_layout": layout, "quake_layout": {"heavy": false}}
+	town = load("res://scenes/town.tscn").instantiate()
+	root.add_child(town)
+	await _shot("aile_10_mahalle_iki_ev")
+	town.free()
+
+	var hp: Node2D = load("res://scenes/house_play.tscn").instantiate()
+	root.add_child(hp)
+	hp.lights[1] = false
+	await _shot("aile_11_evde_oyun")
+	hp.heavy = true
+	hp.party = true
+	hp.slide_t = 0.9
+	hp._process(0.0)
+	await _shot("aile_12_evde_oyun_kaydirak")
+	hp.free()
 
 
 func _shot(name: String) -> void:

@@ -2,12 +2,14 @@ extends Node2D
 ## Mahalle sokağı (CLAUDE.md §7). Her ev bir arsada durur:
 ##   bitmemiş ev -> komşu arsada bekler, üstünde istek balonu; dokununca istek kartı
 ##   bitmiş ev   -> ev ve komşusu görünür; dokununca evde oyun
+## Evler sırayla açılır: bir sonraki komşu, önceki eve taşınılınca arsasına gelir.
 ## Sol üstte serbest mod, sağ üstte yetişkin kapısı düğmesi vardır.
 
 ## Arka plan görselindeki üç arsanın ön-orta noktası (görselin oranı olarak).
 const PLOTS: Array[Vector2] = [Vector2(0.283, 0.775), Vector2(0.5, 0.775), Vector2(0.716, 0.775)]
 const TAP_RADIUS := 170.0
 const CORNER_RADIUS := 62.0
+const UPPER_FLOOR := 130.0  # arsadaki evde her üst katın yüksekliği
 
 const CREAM := Color("FFF6E9")
 const SUNFLOWER := Color("F4C95D")
@@ -51,6 +53,8 @@ func _press(pos: Vector2) -> void:
 		return
 	var ids := HouseData.ids()
 	for i in mini(ids.size(), PLOTS.size()):
+		if not is_open(i):
+			continue
 		if pos.distance_to(plot_pos(i) - Vector2(0, 130)) <= TAP_RADIUS or pos.distance_to(bubble_pos(i)) <= 90.0:
 			HouseData.current_id = ids[i]
 			_go(Flow.HOUSE_PLAY if is_moved_in(ids[i]) else Flow.REQUEST_CARD)
@@ -68,6 +72,11 @@ func _go(path: String) -> void:
 
 func is_moved_in(id: String) -> bool:
 	return Save.get_house_value(id, "moved_in", false) == true
+
+
+## Arsa oynanabilir mi? İlk ev hep açıktır; sonrakiler bir önceki ev bitince.
+func is_open(i: int) -> bool:
+	return i == 0 or is_moved_in(HouseData.ids()[i - 1])
 
 
 # --- Yerleşim ---
@@ -107,14 +116,20 @@ func parent_pos() -> Vector2:
 func _draw() -> void:
 	draw_texture_rect(background, bg_rect(), false)
 	var ids := HouseData.ids()
-	for i in mini(ids.size(), PLOTS.size()):
+	var count := mini(ids.size(), PLOTS.size())
+	# Önce evler, sonra komşular: geniş aile görseli yandaki evin arkasında kalmasın.
+	for i in count:
+		if is_moved_in(ids[i]):
+			_draw_house(plot_pos(i), ids[i])
+	for i in count:
+		if not is_open(i):
+			continue
 		var p := plot_pos(i)
 		var neighbor := _neighbor_texture(ids[i])
 		if is_moved_in(ids[i]):
-			_draw_house(p, ids[i])
-			Doodles.sprite(self, neighbor, p + Vector2(190.0, 20.0), 210.0)
+			Doodles.sprite_fit(self, neighbor, p + Vector2(190.0, 20.0), Vector2(260.0, 210.0))
 		else:
-			Doodles.sprite(self, neighbor, p, 270.0)
+			Doodles.sprite_fit(self, neighbor, p, Vector2(380.0, 270.0))
 			# İstek balonu: içinde minik bir ev, nabız gibi atar.
 			var b := bubble_pos(i)
 			var r := 78.0 + 6.0 * sin(time * 4.0)
@@ -142,12 +157,21 @@ func _draw() -> void:
 	draw_rect(Rect2(g + Vector2(-22, -10), Vector2(44, 34)), INK)
 
 
+## Arsadaki bitmiş ev: tuğla gövde, çocuğun seçtiği çatı, kapı. Üst katların
+## her birinde iki pencere olur.
 func _draw_house(p: Vector2, id: String) -> void:
-	var body := Rect2(p + Vector2(-150, -190), Vector2(300, 210))
+	var upper := (HouseData.shape(id).y - 1) * UPPER_FLOOR
+	var body := Rect2(p + Vector2(-150, -190 - upper), Vector2(300, 210 + upper))
 	draw_rect(body, BRICK)
 	draw_rect(body, INK, false, 6.0)
+	for row in range(1, HouseData.shape(id).y):
+		for x: float in [-80.0, 80.0]:
+			var window := Rect2(p + Vector2(x - 36.0, -160.0 - row * UPPER_FLOOR), Vector2(72.0, 76.0))
+			draw_rect(window, SKY.lightened(0.4))
+			draw_rect(window, INK, false, 5.0)
+			draw_line(window.position + Vector2(36, 0), window.position + Vector2(36, 76), INK, 4.0)
 	var layout: Variant = Save.get_house_value(id, "quake_layout", {})
-	draw_set_transform(p + Vector2(0, -190), 0.0, Vector2.ONE)
+	draw_set_transform(body.position + Vector2(150, 0), 0.0, Vector2.ONE)
 	Doodles.roof(self, bool(layout.get("heavy", false)), 360.0)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	Doodles.sprite(self, door, p + Vector2(0, 20), 150.0)

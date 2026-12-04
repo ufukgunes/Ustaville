@@ -3,7 +3,8 @@ extends Node2D
 ##
 ## Evin kesiti komik bir sallama masasının üstünde durur. Çocuk soldaki çapraz
 ## destekleri bölmelere sürükler, sağdan hafif ya da ağır çatıyı seçer ve büyük
-## düğmeye basar. Masa artan şiddette sallanır.
+## düğmeye basar. Masa artan şiddette sallanır. Evin kaç bölme ve kaç kat olduğu
+## veriden gelir (HouseData.shape); bölmeler ekrana sığacak kadar küçülür.
 ##   Ayakta kalırsa damga vurulur; damgaya dokununca komşu taşınır.
 ##   Çökerse çatı şapka gibi uçar, duvarlar yumuşakça yatar, ev kendini toplar
 ##   ve usta bir ipucu parlatır. Kimse zarar görmez, yıkım sesi yok.
@@ -11,7 +12,8 @@ extends Node2D
 ## Sonuç QuakeLogic'ten gelir (deterministik); buradaki sallanma ve çökme yalnızca
 ## o sonuca göre oynatılan animasyondur. Çizimler geçicidir.
 
-const BAY := Vector2(220.0, 220.0)
+const BAY_MAX := 220.0  # tek katlı, üç bölmeli evde bir bölmenin kenarı
+const HOUSE_TOP := 30.0  # çatının çıkabileceği en üst nokta
 const PLATFORM_Y := 655.0
 const TABLE_WIDTH := 800.0
 ## Masa görselinde tabla + yayların bittiği yer ve düğmenin merkezi (oran olarak).
@@ -42,6 +44,10 @@ enum Mode { IDLE, DRAG, SHAKING, COLLAPSE, SAFE }
 var house_id := ""
 var levels := 3
 var budget := 0
+var columns := 1
+var floors := 1
+var bay := BAY_MAX  # bir bölmenin kenarı (piksel)
+## Önce zemin kat (soldan sağa), sonra üst kat.
 var braces: Array[bool] = []
 var heavy := false
 var sloppy := false  # çırak yaptıysa destekler yamuk durur
@@ -72,9 +78,12 @@ func _ready() -> void:
 		return
 	levels = int(house["quake"]["levels"])
 	budget = int(house["quake"]["brace_budget"])
-	var bays := int(house["quake"].get("bays", house["plan"]["rooms"].size()))
-	for i in bays:
+	var shape := HouseData.shape(house_id)
+	columns = shape.x
+	floors = shape.y
+	for i in columns * floors:
 		braces.append(false)
+	bay = fit_bay(columns, floors)
 
 	helper = HelperApprentice.new()
 	helper.help_offered.connect(_on_help_offered)
@@ -100,7 +109,7 @@ func _process(delta: float) -> void:
 			if t >= COLLAPSE_SECONDS:
 				# Ev kendini toplar; usta eksik yeri gösterir.
 				mode = Mode.IDLE
-				hint = QuakeLogic.hint(braces, heavy, levels, budget)
+				hint = QuakeLogic.hint(braces, heavy, levels, budget, columns)
 				Sfx.play("pop")
 				helper.note_fail()
 	queue_redraw()
@@ -150,9 +159,9 @@ func _press(pos: Vector2) -> void:
 			mode = Mode.DRAG
 			Sfx.play("tap")
 			return
-	var bay := bay_at(pos)
-	if bay >= 0 and braces[bay]:
-		braces[bay] = false  # yerindeki desteği eline alır
+	var hit := bay_at(pos)
+	if hit >= 0 and braces[hit]:
+		braces[hit] = false  # yerindeki desteği eline alır
 		mode = Mode.DRAG
 		Sfx.play("tap")
 
@@ -160,9 +169,9 @@ func _press(pos: Vector2) -> void:
 func _release() -> void:
 	if mode != Mode.DRAG:
 		return
-	var bay := bay_at(drag_pos)
-	if bay >= 0 and not braces[bay]:
-		braces[bay] = true
+	var hit := bay_at(drag_pos)
+	if hit >= 0 and not braces[hit]:
+		braces[hit] = true
 		sloppy = false
 		hint = {}
 		Sfx.play("snap")
@@ -175,7 +184,7 @@ func _start_shake() -> void:
 	mode = Mode.SHAKING
 	t = 0.0
 	hint = {}
-	failing_at = QuakeLogic.fail_level(braces, heavy, levels)
+	failing_at = QuakeLogic.fail_level(braces, heavy, levels, columns)
 	Sfx.play("rumble")
 
 
@@ -191,7 +200,7 @@ func _on_help_offered() -> void:
 func _apprentice_solve() -> void:
 	help_visible = false
 	helper.dismiss()
-	var solution := QuakeLogic.auto_solution(braces.size(), budget, levels)
+	var solution := QuakeLogic.auto_solution(braces.size(), budget, levels, columns)
 	if solution.is_empty():
 		push_warning("Çırak bu evi sağlamlaştıramadı")
 		return
@@ -222,9 +231,30 @@ func center_x() -> float:
 	return get_viewport_rect().size.x / 2.0
 
 
+## Evin (çatısıyla birlikte; en yüksek çatı ağır olandır) masaya ve ekrana
+## sığdığı en büyük bölme kenarı.
+static func fit_bay(cols: int, rows: int) -> float:
+	var roof_per_width := Doodles.roof_height(true, 1.0)  # yükseklik / genişlik
+	var eave := 80.0 / BAY_MAX  # çatının yanlardan taşan payı, bölme oranı olarak
+	var per_bay := rows + (cols + eave) * roof_per_width + 11.0 / BAY_MAX
+	return floorf(minf(BAY_MAX, minf((PLATFORM_Y - HOUSE_TOP) / per_bay, (TABLE_WIDTH - 40.0) / cols)))
+
+
+## Çizgi kalınlıkları ve paylar bölmeyle birlikte küçülür.
+func unit() -> float:
+	return bay / BAY_MAX
+
+
+func house_size() -> Vector2:
+	return Vector2(columns * bay, floors * bay)
+
+
+## `i`. bölme: zemin kat soldan sağa, sonra üst kat.
 func bay_rect(i: int) -> Rect2:
-	var left := center_x() - braces.size() * BAY.x / 2.0
-	return Rect2(left + i * BAY.x, PLATFORM_Y - BAY.y, BAY.x, BAY.y)
+	var left := center_x() - house_size().x / 2.0
+	@warning_ignore("integer_division")
+	var row := i / columns
+	return Rect2(left + (i % columns) * bay, PLATFORM_Y - (row + 1) * bay, bay, bay)
 
 
 func bay_at(pos: Vector2) -> int:
@@ -234,8 +264,13 @@ func bay_at(pos: Vector2) -> int:
 	return -1
 
 
+## Destek tepsisi: üç desteğe kadar tek sütun, daha fazlası iki sütun.
 func tray_pos(k: int) -> Vector2:
-	return Vector2(center_x() - SIDE, 300.0 + k * 165.0)
+	if budget <= 3:
+		return Vector2(center_x() - SIDE, 300.0 + k * 165.0)
+	@warning_ignore("integer_division")
+	var row := k / 2
+	return Vector2(center_x() - SIDE + (k % 2 - 0.5) * 170.0, 300.0 + row * 165.0)
 
 
 func roof_pos(is_heavy: bool) -> Vector2:
@@ -255,7 +290,7 @@ func button_pos() -> Vector2:
 
 
 func stamp_pos() -> Vector2:
-	return Vector2(center_x(), PLATFORM_Y - BAY.y / 2.0)
+	return Vector2(center_x(), PLATFORM_Y - house_size().y / 2.0)
 
 
 func help_pos() -> Vector2:
@@ -294,13 +329,13 @@ func _draw() -> void:
 	for is_heavy: bool in [false, true]:
 		_draw_roof_button(is_heavy)
 	if hint.has("bay"):
-		var glow := bay_rect(hint["bay"]).grow(-14.0)
+		var glow := bay_rect(hint["bay"]).grow(-14.0 * unit())
 		draw_rect(glow, Color(SUNFLOWER, 0.35 + 0.25 * sin(time * 6.0)))
 		draw_rect(glow, SUNFLOWER, false, 10.0)
 	if help_visible:
 		Doodles.helper(self, help_pos(), time)
 	if mode == Mode.DRAG:
-		_draw_brace(drag_pos, 120.0, 0.0)
+		_draw_brace(drag_pos, 120.0, 0.0, 1.0)
 	if mode == Mode.SAFE:
 		_draw_stamp()
 
@@ -321,7 +356,7 @@ func _draw_button() -> void:
 		draw_arc(lp, 14.0 + level * 3.0, 0.0, TAU, 24, INK, 4.0)
 
 func _draw_house(dx: float) -> void:
-	var n := braces.size()
+	var u := unit()
 	var fall := 0.0  # 0 = dik, 1 = yatmış
 	if mode == Mode.COLLAPSE:
 		fall = ease(clampf(t / 1.4, 0.0, 1.0), 0.5)
@@ -331,37 +366,42 @@ func _draw_house(dx: float) -> void:
 	if mode == Mode.SHAKING:
 		wobble = shake_offset() / 900.0
 
-	for i in n:
-		var r := bay_rect(i)
-		r.position.x += dx
-		# Sol yarıdaki bölmeler sola, sağ yarıdakiler sağa yatar; ortadaki hafifçe eğilir.
-		var side := signf(i - (n - 1) / 2.0)
-		var pivot := Vector2(r.position.x if side < 0.0 else r.end.x, r.end.y)
+	# Her sütun (üst üste bölmeler) tek parça yatar: sol yarıdakiler sola,
+	# sağ yarıdakiler sağa; ortadaki hafifçe eğilir.
+	for col in columns:
+		var side := signf(col - (columns - 1) / 2.0)
+		var foot := bay_rect(col)
+		foot.position.x += dx
+		var pivot := Vector2(foot.position.x if side < 0.0 else foot.end.x, foot.end.y)
 		if side == 0.0:
-			pivot.x = r.get_center().x
+			pivot.x = foot.get_center().x
 		var angle := wobble + side * fall * 1.25 + (fall * 0.12 if side == 0.0 else 0.0)
 		draw_set_transform(pivot, angle, Vector2.ONE)
-		var local := Rect2(r.position - pivot, r.size)
-		draw_rect(local, CREAM)
-		if braces[i]:
-			_draw_brace(local.get_center(), minf(BAY.x, BAY.y) - 56.0, sin(i * 5.1) * 0.12 if sloppy else 0.0)
-			draw_set_transform(pivot, angle, Vector2.ONE)
-		draw_rect(local, BRICK, false, 22.0)
-		draw_rect(local.grow(11.0), INK, false, 6.0)
+		for row in floors:
+			var i := row * columns + col
+			var r := bay_rect(i)
+			var local := Rect2(r.position + Vector2(dx, 0.0) - pivot, r.size)
+			draw_rect(local, CREAM)
+			if braces[i]:
+				_draw_brace(local.get_center(), bay - 56.0 * u, sin(i * 5.1) * 0.12 if sloppy else 0.0, u)
+			draw_rect(local, BRICK, false, 22.0 * u)
+			draw_rect(local.grow(11.0 * u), INK, false, 6.0)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
-	# Çatı: çökünce şapka gibi havalanıp yana konar.
-	var base := Vector2(center_x() + dx, PLATFORM_Y - BAY.y - 11.0)
+	# Çatı: sallanırken duvarların tepesiyle birlikte salınır; çökünce şapka gibi
+	# havalanıp yana konar.
+	var size := house_size()
+	var base := Vector2(center_x() + dx + size.y * sin(wobble), PLATFORM_Y - size.y - 11.0 * u)
 	var roof_angle := wobble * 1.5
 	if mode == Mode.COLLAPSE:
-		var u := clampf(t / 1.8, 0.0, 1.0)
+		var k := clampf(t / 1.8, 0.0, 1.0)
 		var back := 1.0
 		if t > COLLAPSE_SECONDS - 0.4:
 			back = (COLLAPSE_SECONDS - t) / 0.4
-		base += Vector2(120.0 * u, -520.0 * sin(u * PI) + 60.0 * u) * back
-		roof_angle = sin(u * PI) * 0.9 * back
+		base += Vector2(120.0 * k, -520.0 * sin(k * PI) + 60.0 * k) * back
+		roof_angle = sin(k * PI) * 0.9 * back
 	draw_set_transform(base, roof_angle, Vector2.ONE)
-	_draw_roof(heavy, n * BAY.x + 80.0)
+	_draw_roof(heavy, size.x + 80.0 * u)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
@@ -387,22 +427,23 @@ func _draw_tray() -> void:
 	for k in budget:
 		draw_circle(tray_pos(k), TRAY_RADIUS, Color(INK, 0.12))
 	for k in remaining():
-		_draw_brace(tray_pos(k), 110.0, 0.0)
+		_draw_brace(tray_pos(k), 110.0, 0.0, 1.0)
 
 
-## Çapraz destek: zeytin yeşili X ve beş cıvata. Geçerli transform'a göre çizer.
-func _draw_brace(c: Vector2, size: float, tilt: float) -> void:
+## Çapraz destek: zeytin yeşili X ve beş cıvata. Geçerli transform'a göre çizer;
+## `u` kalınlık ölçeğidir (küçük bölmelerde incelir).
+func _draw_brace(c: Vector2, size: float, tilt: float, u: float) -> void:
 	var h := size / 2.0
 	for diagonal: Vector2 in [Vector2(1, 1), Vector2(1, -1)]:
 		var a := c - (diagonal * h).rotated(tilt)
 		var b := c + (diagonal * h).rotated(tilt)
-		draw_line(a, b, INK, 30.0)
-		draw_line(a, b, OLIVE, 18.0)
+		draw_line(a, b, INK, 30.0 * u)
+		draw_line(a, b, OLIVE, 18.0 * u)
 		for bolt: Vector2 in [a, b]:
-			draw_circle(bolt, 15.0, INK)
-			draw_circle(bolt, 10.0, CONCRETE)
-	draw_circle(c, 17.0, INK)
-	draw_circle(c, 12.0, CONCRETE)
+			draw_circle(bolt, 15.0 * u, INK)
+			draw_circle(bolt, 10.0 * u, CONCRETE)
+	draw_circle(c, 17.0 * u, INK)
+	draw_circle(c, 12.0 * u, CONCRETE)
 
 
 ## "Güvenli" damgası: yazısız, yıldızlı mühür. Vurulurken büyükten küçülür.

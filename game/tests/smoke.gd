@@ -5,6 +5,7 @@ extends SceneTree
 
 const SAVE_FILES: Array[String] = ["save.json", "save.bak"]
 const HOUSE := "house_001_teyze"
+const HOUSE2 := "house_002_aile"
 
 var failures := 0
 var house_data: Node
@@ -33,6 +34,7 @@ func _run() -> void:
 	_test_town_and_request()
 	_test_parent()
 	_test_free_build()
+	_test_family_house()
 	_test_scenes_load()
 
 	_restore_saves(kept)
@@ -42,13 +44,45 @@ func _run() -> void:
 
 func _test_house_data() -> void:
 	check(house_data.errors.is_empty(), "ev verisi hatasız: %s" % str(house_data.errors))
-	check(house_data.ids() == [HOUSE], "ilk ev yüklendi")
+	check(house_data.ids() == [HOUSE, HOUSE2], "evler dosya adı sırasıyla yüklendi")
 	check(house_data.current_id == HOUSE, "varsayılan ev seçili")
 	check(house_data.variant_for(HOUSE, "8-10").get("show_numbers") == true, "yaş varyantı")
+	check(house_data.shape(HOUSE) == Vector2i(3, 1) and house_data.shape(HOUSE2) == Vector2i(3, 2), "ev biçimi: bir kattaki oda ve kat sayısı")
+	check(house_data.residents(HOUSE) == ["komsu_teyze"] and house_data.residents(HOUSE2).size() == 3, "ev sakinleri: verilmezse komşunun kendisi")
 	check(not house_data.validate({"id": "x"}).is_empty(), "eksik alanlı ev reddedilir")
 	var broken: Dictionary = house_data.get_house(HOUSE).duplicate(true)
 	broken["electric"]["bulbs"] = [[9.0, 9.0]]
 	check(not house_data.validate(broken).is_empty(), "alan dışı lamba reddedilir")
+
+	# Oynanamayan ev de reddedilir: çırak üç bulmacayı da çözebilmeli.
+	var family: Dictionary = house_data.get_house(HOUSE2)
+	check(house_data.validate(family).is_empty(), "aile evi geçerli")
+	broken = family.duplicate(true)
+	broken["electric"]["bulbs"].append([2.0, 1.0])  # halkanın ortasında kalan lamba
+	check(_rejected(broken, "electric"), "çırağın kuramadığı devre reddedilir")
+	broken = family.duplicate(true)
+	broken["quake"]["brace_budget"] = 3.0
+	check(_rejected(broken, "quake"), "hiçbir çatıyla ayakta kalamayan ev reddedilir")
+	broken = family.duplicate(true)
+	broken["plan"]["rooms"].pop_back()
+	check(_rejected(broken, "plan"), "katlara bölünmeyen oda sayısı reddedilir")
+	broken = family.duplicate(true)
+	broken["plan"]["grid"] = [9.0, 6.0]
+	check(_rejected(broken, "plan.grid"), "ekrana sığmayan arsa reddedilir")
+	broken = family.duplicate(true)
+	broken["plan"]["rooms"][0]["min_cells"] = 40.0
+	check(_rejected(broken, "plan"), "arsaya sığmayan odalar reddedilir")
+	broken = family.duplicate(true)
+	broken["residents"] = ["yok_boyle_biri"]
+	check(_rejected(broken, "görsel"), "görseli olmayan ev sakini reddedilir")
+
+
+## Ev reddedildi mi ve sorunlardan biri `about` ile mi başlıyor?
+func _rejected(house: Dictionary, about: String) -> bool:
+	for problem in house_data.validate(house):
+		if problem.begins_with(about):
+			return true
+	return false
 
 
 func _test_save() -> void:
@@ -196,6 +230,15 @@ func _test_electric_logic() -> void:
 	check(L.best_rot(empty, Vector2i(0, 0), "wire_corner", grid) == 1, "elektrik: köşe duvara değil içeri döner")
 	check(L.best_rot(empty, Vector2i(0, 2), "wire_straight", grid) == 1, "elektrik: pilin altındaki kablo dikey döner")
 
+	# Boşta kalmış komşu kablo, yanına konan yeni parçaya doğru döner.
+	var loose := {Vector2i(4, 2): {"type": "bulb"}, Vector2i(2, 3): {"type": "bulb"},
+			Vector2i(4, 3): {"type": "wire_corner", "rot": 0},  # yukarı + sağ: sağ ucu boşta
+			Vector2i(3, 3): {"type": "wire_straight", "rot": 0}}
+	check(L.connected_ends(loose, Vector2i(4, 3)) == 1, "elektrik: köşenin bir ucu boşta")
+	check(L.settle_neighbors(loose, Vector2i(3, 3), grid) == [Vector2i(4, 3)] and loose[Vector2i(4, 3)]["rot"] == 3,
+			"elektrik: boşta kalan köşe yeni kabloya döner")
+	check(L.settle_neighbors(loose, Vector2i(3, 3), grid).is_empty(), "elektrik: iki ucu bağlı kablo yerinden oynamaz")
+
 
 ## Sahneyi dokunuşlarla oynatır: yerleştirme, dürtme, döndürme, anahtar, parti, kayıt.
 func _test_electric_scene() -> void:
@@ -296,6 +339,24 @@ func _test_quake_logic() -> void:
 	check(solution["braces"] == center and solution["heavy"] == false, "deprem: çırak en az destekle çözer")
 	check(L.auto_solution(3, 0, 3).is_empty(), "deprem: desteksiz çözüm yok")
 
+	# İki katlı ev (her katta 3 bölme): zemin kat çatıyla birlikte üst katı da taşır.
+	var bare: Array[bool] = [false, false, false, false, false, false]
+	var ground_only: Array[bool] = [true, true, true, false, false, false]
+	var sturdy: Array[bool] = [true, true, true, false, true, false]
+	var weak_ground: Array[bool] = [true, false, true, true, true, true]
+	check(L.floor_rows(sturdy, 3) == [[true, true, true], [false, true, false]], "deprem: bölmeler katlara ayrılır")
+	check(L.load_on(0, 2, false) == 2 and L.load_on(1, 2, false) == 1 and L.load_on(0, 2, true) == 3, "deprem: zemin kat üst katı da taşır")
+	check(L.fail_level(sturdy, false, 3, 3) == 0, "deprem: zemin tam, üstte orta destek iki katı taşır")
+	check(L.fail_level(ground_only, false, 3, 3) == 1 and L.weak_floor(ground_only, false, 1, 3) == 1, "deprem: desteksiz üst kat ilk sarsıntıda çöker")
+	check(L.fail_level(weak_ground, false, 3, 3) == 3 and L.weak_floor(weak_ground, false, 3, 3) == 0, "deprem: zemin katta eksik destek son şiddette çökertir")
+	check(L.best_braces(6, 6, 3, true, 3).is_empty(), "deprem: iki katlı ev ağır çatıyı hiçbir destekle taşıyamaz")
+	check(L.hint(bare, true, 3, 5, 3) == {"roof": "light"}, "deprem: taşınamayan ağır çatıda ipucu önce çatıdır")
+	check(L.hint(bare, false, 3, 5, 3) == {"bay": 1}, "deprem: boş evde ipucu zemin katın ortası")
+	check(L.hint(ground_only, false, 3, 5, 3) == {"bay": 4}, "deprem: zemin tamamsa ipucu üst katın ortası")
+	var two_floor := L.auto_solution(6, 5, 3, 3)
+	check(two_floor.get("braces") == sturdy and two_floor.get("heavy") == false, "deprem: çırak iki katlı evi dört destekle çözer")
+	check(L.auto_solution(6, 3, 3, 3).is_empty(), "deprem: üç destek iki katlı eve yetmez")
+
 
 ## Sahneyi dokunuşlarla oynatır: çökme, ipucu, çırak, damga, taşınma, kayıt.
 func _test_quake_scene() -> void:
@@ -373,10 +434,10 @@ func _test_house_play() -> void:
 	var grab_at: Vector2 = hp.thing_rect(neighbor).get_center()
 	hp._press(grab_at)
 	hp._drag(grab_at + Vector2(-200, -300))
-	check(hp.mode == hp.Mode.DRAG and neighbor["pos"].y < hp.floor_y() - 200.0, "evde oyun: komşu sürüklenir")
+	check(hp.mode == hp.Mode.DRAG and neighbor["pos"].y < hp.floor_line() - 200.0, "evde oyun: komşu sürüklenir")
 	hp._release()
 	_advance(hp, 1.0)
-	check(is_equal_approx(neighbor["pos"].y, hp.floor_y()), "evde oyun: bırakılan komşu döşemeye iner")
+	check(is_equal_approx(neighbor["pos"].y, hp.floor_line()), "evde oyun: bırakılan komşu döşemeye iner")
 
 	hp._press((hp.slide_top() + hp.slide_bottom()) / 2.0)
 	hp._release()
@@ -384,19 +445,35 @@ func _test_house_play() -> void:
 	_advance(hp, 0.7)
 	check(neighbor["pos"].x > hp.slide_top().x and neighbor["pos"].y < hp.GROUND, "evde oyun: komşu kaydırakta")
 	_advance(hp, 2.0)
-	check(hp.slide_t < 0.0 and neighbor["pos"].distance_to(hp.slide_bottom()) < 20.0
-			and cat["pos"].distance_to(hp.slide_bottom()) < 20.0, "evde oyun: komşu ve kedi aşağıya iner")
+	check(hp.slide_t < 0.0 and neighbor["pos"].distance_to(hp.slide_bottom()) < 1.0
+			and cat["pos"].distance_to(hp.slide_bottom() - Vector2(hp.LAND_GAP, 0)) < 1.0, "evde oyun: komşu iner, kedi arkasına dizilir")
 	hp._press(hp.home_pos())
 	check(hp.going_to == Flow.TOWN, "evde oyun: ev düğmesi mahalleye döner")
-	var left_at: float = hp.center_x() + float(save.get_house_value(HOUSE, "play_layout", {}).get("things", [0, 0, 0, 0, 0, 0, 0, 0])[7])
 	hp.free()
 
-	# Eve yeniden girince çocuğun bıraktığı düzen durur.
+	# Eve yeniden girince çocuğun bıraktığı düzen durur: komşu kaydırağın dibinde, kedi yanında.
 	hp = load("res://scenes/house_play.tscn").instantiate()
 	root.add_child(hp)
 	check(not hp.lights[0] and hp.lights[1], "evde oyun: ışıkların durumu hatırlanır")
-	check(is_equal_approx(hp.things[7]["pos"].x, grab_at.x - 200.0) and is_equal_approx(left_at, grab_at.x - 200.0)
-			and is_equal_approx(hp.things[7]["pos"].y, hp.rest_y(hp.things[7]["pos"].x)), "evde oyun: taşınan komşunun yeri hatırlanır")
+	check(hp.things[7]["pos"].distance_to(hp.slide_bottom()) < 1.0
+			and hp.things[6]["pos"].distance_to(hp.slide_bottom() - Vector2(hp.LAND_GAP, 0)) < 1.0, "evde oyun: kaydıktan sonra durdukları yer hatırlanır")
+	# Sürüklenip bırakılan da kaydedilir (bırakıldığı yerin altındaki döşeme).
+	var from: Vector2 = hp.thing_rect(hp.things[7]).get_center()
+	hp._press(from)
+	hp._drag(Vector2(hp.room_rect(1).get_center().x, 500.0))
+	hp._release()
+	hp.free()
+	hp = load("res://scenes/house_play.tscn").instantiate()
+	root.add_child(hp)
+	check(is_equal_approx(hp.things[7]["pos"].x, hp.room_rect(1).get_center().x) and is_equal_approx(hp.things[7]["pos"].y, hp.floor_line()),
+			"evde oyun: taşınan komşunun yeri hatırlanır")
+	# Eski kayıtlarda yalnızca x vardı; onlar da okunur.
+	save.set_house_value(HOUSE, "play_layout", {"things": [0, 0, 0, 0, 0, 0, 0, 900.0], "lights": [true, true, true]})
+	hp.free()
+	hp = load("res://scenes/house_play.tscn").instantiate()
+	root.add_child(hp)
+	check(hp.lights[0] and is_equal_approx(hp.things[7]["pos"].x, hp.center_x() + 900.0)
+			and is_equal_approx(hp.things[7]["pos"].y, hp.GROUND), "evde oyun: eski biçimli düzen kaydı okunur")
 	hp.free()
 
 
@@ -452,7 +529,8 @@ func _test_parent() -> void:
 	var panel: Control = load("res://scenes/parent_panel.tscn").instantiate()
 	root.add_child(panel)
 	var lines: Array[String] = panel.progress_lines()
-	check(lines.size() == 1 and lines[0].contains("Plan ✓") and lines[0].contains("Elektrik –"), "ebeveyn paneli: çözülen bulmacalar listelenir")
+	check(lines.size() == 2 and lines[0].contains("Plan ✓") and lines[0].contains("Elektrik –")
+			and lines[1].contains(HOUSE2) and lines[1].contains("Plan –"), "ebeveyn paneli: her evin çözülen bulmacaları listelenir")
 	panel.cycle_age()
 	var plan: Node2D = load("res://scenes/puzzles/plan.tscn").instantiate()
 	root.add_child(plan)
@@ -498,6 +576,151 @@ func _test_free_build() -> void:
 	fb._press(fb.home_pos())
 	check(fb.going_to == Flow.TOWN, "serbest mod: ev düğmesi mahalleye döner")
 	fb.free()
+
+
+## İkinci ev yalnızca veriyle gelir (kod değişmeden): iki katlı, altı odalı,
+## üç kişilik aile. Mahalleden evde oyuna kadar baştan sona oynatılır.
+func _test_family_house() -> void:
+	save.data["houses"] = {}
+	save.data["unlocked"] = []
+
+	# Mahalle: aile, ilk eve taşınılmadan arsasına gelmez.
+	var town: Node2D = load("res://scenes/town.tscn").instantiate()
+	root.add_child(town)
+	town._press(town.bubble_pos(1))
+	check(not town.is_open(1) and town.going_to == "", "mahalle: ikinci komşu ilk ev bitmeden gelmez")
+	town.free()
+	save.data["houses"][HOUSE] = {"moved_in": true}
+	save.data["unlocked"] = ["slide", "disco_ball"]
+	town = load("res://scenes/town.tscn").instantiate()
+	root.add_child(town)
+	town._press(town.bubble_pos(1))
+	check(town.is_open(1) and town.going_to == Flow.REQUEST_CARD and house_data.current_id == HOUSE2,
+			"mahalle: ilk ev bitince aile istek balonuyla gelir")
+	town.free()
+
+	var card: Node2D = load("res://scenes/request_card.tscn").instantiate()
+	root.add_child(card)
+	check(card.icons == ["bed", "bed", "bed", "cat"], "aile evi: istek kartında üç yatak ve kedi")
+	card._press(card.go_pos())
+	check(card.going_to == Flow.PUZZLE_SCENES["plan"], "aile evi: istek kartı Plan'a götürür")
+	card.free()
+
+	# Plan: altı oda. Çırağın yerleşiminde yatak odaları arsanın üst sırasındadır.
+	var plan: Node2D = load("res://scenes/puzzles/plan.tscn").instantiate()
+	root.add_child(plan)
+	check(plan.rects.size() == 6 and not plan.solved and not PlanLogic.overlaps_any(5, plan.rects), "aile evi: plan altı ayrı odayla başlar")
+	var rooms := PlanLogic.auto_layout(plan.mins, plan.plot)
+	for i in rooms.size():
+		plan._apprentice_place(i, rooms[i])
+	check(plan.solved, "aile evi: çırağın altı odalı yerleşimi geçerli")
+	plan._press(plan.door_pos())
+	plan._process(2.0)
+	check(save.get_house_value(HOUSE2, "plan_layout", []).size() == 6, "aile evi: plan kaydedildi")
+	plan.free()
+
+	# Elektrik: üç lamba; köşeler duvar dibinde olmadığı için parçalar birbirine göre döner.
+	var el: Node2D = load("res://scenes/puzzles/electric.tscn").instantiate()
+	root.add_child(el)
+	var solution: Array[Dictionary] = ElectricLogic.auto_solution(el.battery, el.bulbs, el.available)
+	check(el.bulbs.size() == 3 and solution.size() == 8, "aile evi: üç lambalı devre sekiz parçayla kurulur")
+	for step in solution:
+		_place(el, step["piece"]["type"], step["cell"])
+	check(el.all_lit and el.won, "aile evi: bırakılan parçalar kendiliğinden döner, üç lamba yanar")
+	el._process(2.0)
+	el._press(el.ball_pos())
+	check(save.is_puzzle_solved(HOUSE2, "electric"), "aile evi: elektrik kaydedildi")
+	el.free()
+
+	# Deprem Masası: iki kat. Ağır çatı taşınamaz; zemin kat tam, üst kat ortadan desteklenir.
+	var q: Node2D = load("res://scenes/puzzles/quake.tscn").instantiate()
+	root.add_child(q)
+	check(q.columns == 3 and q.floors == 2 and q.braces.size() == 6 and q.remaining() == 5, "aile evi: masada iki kat, altı bölme, beş destek")
+	var roof_top: float = q.bay_rect(5).position.y - 11.0 * q.unit() - Doodles.roof_height(true, q.house_size().x + 80.0 * q.unit())
+	check(q.bay < q.BAY_MAX and q.bay >= 120.0 and roof_top >= 0.0, "aile evi: bölmeler küçülür ama dokunulacak kadar büyük, çatı ekrana sığar")
+	var tray_ok := true
+	for k in 5:
+		if q.tray_pos(k).distance_to(q.help_pos()) < q.TRAY_RADIUS + Doodles.HELPER_RADIUS or q.tray_pos(k).x - q.TRAY_RADIUS < 0.0:
+			tray_ok = false
+	check(tray_ok, "aile evi: beş destekli tepsi çırağın düğmesiyle çakışmaz")
+	q._press(q.roof_pos(true))
+	q._press(q.button_pos())
+	_advance(q, 9.0)
+	check(q.mode == q.Mode.IDLE and q.hint == {"roof": "light"}, "aile evi: ağır çatı çöker, usta hafif çatıyı gösterir")
+	q._press(q.roof_pos(false))
+	for i in 3:
+		q._press(q.tray_pos(0))
+		q.drag_pos = q.bay_rect(i).get_center()
+		q._release()
+	q._press(q.button_pos())
+	_advance(q, 9.0)
+	check(q.hint == {"bay": 4} and q.helper.fails == 2, "aile evi: üst kat desteksizse usta üst katın ortasını gösterir")
+	q._press(q.tray_pos(0))
+	q.drag_pos = q.bay_rect(4).get_center()
+	q._release()
+	check(q.braces == [true, true, true, false, true, false] and q.remaining() == 1, "aile evi: destek üst kata takılır")
+	q._press(q.button_pos())
+	_advance(q, 5.0)
+	check(q.mode == q.Mode.SAFE, "aile evi: dört destekle üç şiddete dayanır")
+	_advance(q, 1.0)
+	q._press(q.stamp_pos())
+	check(save.get_house_value(HOUSE2, "moved_in") == true, "aile evi: aile taşınır")
+	q.free()
+
+	# Evde oyun: iki kat, üç ayrı kişi; görüş evin tamamı sığacak kadar uzaklaşır.
+	var hp: Node2D = load("res://scenes/house_play.tscn").instantiate()
+	root.add_child(hp)
+	check(hp.columns == 3 and hp.floors == 2 and hp.rooms == ["kitchen", "living", "bath", "bedroom", "bedroom", "bedroom"],
+			"aile evi: planın üst sırasındaki yatak odaları üst kata çıkar")
+	check(hp.things.size() == 16 and hp.riders().size() == 4, "aile evi: on iki mobilya, kedi ve üç kişi")
+	var top: Vector2 = hp.to_screen(hp.house_rect().position - Vector2(0, 11.0 + Doodles.roof_height(true, hp.house_rect().size.x + 80.0)))
+	var screen: Vector2 = hp.get_viewport_rect().size
+	check(hp.view_scale < 1.0 and top.y >= 0.0 and hp.to_screen(hp.slide_rect().end).x <= screen.x
+			and is_equal_approx(hp.to_screen(Vector2(0, hp.GROUND)).y, hp.GROUND), "aile evi: görüş uzaklaşır; çatı ve kaydırak ekrana sığar, zemin yerinde kalır")
+	var mom: Dictionary = hp.things[13]
+	var dad: Dictionary = hp.things[14]
+	var kid: Dictionary = hp.things[15]
+	check(is_equal_approx(kid["pos"].y, hp.floor_line(1)) and kid["height"] < mom["height"], "aile evi: herkes üst katta başlar, çocuk daha kısa")
+	var touch: Rect2 = hp.hit_rect(hp.things[0])
+	check(minf(touch.size.x, touch.size.y) * hp.view_scale >= hp.MIN_TOUCH - 0.01, "aile evi: küçülen eşyanın dokunma alanı 120 pikselin altına inmez")
+
+	hp._press(hp.to_screen(hp.thing_rect(kid).get_center()))
+	hp._drag(hp.to_screen(hp.room_rect(1).get_center()))
+	hp._release()
+	_advance(hp, 1.0)
+	check(is_equal_approx(kid["pos"].y, hp.floor_line(0)) and hp.room_rect(1).has_point(kid["pos"]), "aile evi: alt kata bırakılan çocuk zemin katın döşemesine iner")
+	hp._press(hp.to_screen(hp.thing_rect(mom).get_center()))
+	hp._drag(hp.to_screen(hp.room_rect(3).get_center() - Vector2(0, 40)))
+	hp._release()
+	_advance(hp, 1.0)
+	check(is_equal_approx(mom["pos"].y, hp.floor_line(1)) and hp.room_rect(3).has_point(mom["pos"]), "aile evi: üst kata bırakılan anne üst katın döşemesinde kalır")
+	hp._press(hp.to_screen(hp.bulb_pos(4)))  # lambanın önünde baba duruyor
+	hp._release()
+	check(not hp.lights[4] and hp.lights[1] and dad["hop"] == 0.0, "aile evi: lambaya dokunmak, önünde biri dursa da ışığı söndürür")
+	hp.free()
+
+	hp = load("res://scenes/house_play.tscn").instantiate()
+	root.add_child(hp)
+	check(not hp.lights[4] and is_equal_approx(hp.things[13]["pos"].y, hp.floor_line(1)) and hp.room_rect(3).has_point(hp.things[13]["pos"])
+			and is_equal_approx(hp.things[15]["pos"].y, hp.floor_line(0)), "aile evi: kimin hangi katta kaldığı hatırlanır")
+	hp._press(hp.to_screen((hp.slide_top() + hp.slide_bottom()) / 2.0))
+	hp._release()
+	_advance(hp, 0.5)
+	check(hp.things[13]["pos"].y < hp.GROUND and is_equal_approx(hp.things[15]["pos"].y, hp.floor_line(0)), "aile evi: önce anne kayar, çocuk sırasını bekler")
+	_advance(hp, 4.0)
+	var order: Array[int] = hp.riders()
+	var lined_up := true
+	for k in order.size():
+		if hp.things[order[k]]["pos"].distance_to(hp.landing(k, order.size())) > 1.0:
+			lined_up = false
+	check(hp.slide_t < 0.0 and lined_up and hp.landing(0, 4).x > hp.landing(3, 4).x + 200.0
+			and hp.to_screen(hp.landing(0, 4)).x < screen.x - 40.0, "aile evi: dört kişi sırayla kayar, çimene yan yana dizilir")
+	hp.free()
+	hp = load("res://scenes/house_play.tscn").instantiate()
+	root.add_child(hp)
+	check(is_equal_approx(hp.things[13]["pos"].y, hp.GROUND) and hp.things[13]["pos"].x > hp.house_rect().end.x, "aile evi: kaydıktan sonra herkes indiği yerde kalır")
+	hp.free()
+	house_data.current_id = HOUSE
 
 
 func _advance(node: Node, seconds: float) -> void:

@@ -116,6 +116,38 @@ static func best_rot(board: Dictionary, cell: Vector2i, type: String, grid: Vect
 	return best
 
 
+## Parçanın, karşısında kendisine bakan bir uç bulan uçlarının sayısı.
+static func connected_ends(board: Dictionary, cell: Vector2i) -> int:
+	var sides := sides_of(board[cell])
+	var result := 0
+	for side in SIDES:
+		if sides & side:
+			var n: Vector2i = cell + DIRS[side]
+			if board.has(n) and sides_of(board[n]) & opposite(side):
+				result += 1
+	return result
+
+
+## `cell` karesine yeni parça konunca komşu kablolar yeniden yerleşir: bir komşu
+## başka yöne dönünce daha çok uca bağlanacaksa döner. İki ucu da bağlı kablo
+## yerinden oynamaz. Dönen kareleri döndürür.
+static func settle_neighbors(board: Dictionary, cell: Vector2i, grid: Vector2i) -> Array[Vector2i]:
+	var turned: Array[Vector2i] = []
+	for side in SIDES:
+		var n: Vector2i = cell + DIRS[side]
+		if not board.has(n) or not WIRE_TYPES.has(board[n]["type"]):
+			continue
+		var piece: Dictionary = board[n]
+		var old_rot := int(piece.get("rot", 0))
+		var before := connected_ends(board, n)
+		piece["rot"] = best_rot(board, n, piece["type"], grid)
+		if connected_ends(board, n) > before:
+			turned.append(n)
+		else:
+			piece["rot"] = old_rot
+	return turned
+
+
 ## Çırağın çözümü: pil ve lambaları çevreleyen dikdörtgenin kenarından geçen
 ## halka. Saat yönünde sıralı [{"cell", "piece"}] döner; kuramazsa boş dizi.
 static func auto_solution(battery: Vector2i, bulbs: Array[Vector2i], available: Dictionary) -> Array[Dictionary]:

@@ -2,7 +2,8 @@ extends Node2D
 ## Elektrik bulmacası (CLAUDE.md §8.3).
 ##
 ## Duvarın içi röntgen gibi görünür. Çocuk alttaki tepsiden kablo ve anahtar
-## sürükleyip karelere bırakır; parça komşularına göre kendiliğinden döner.
+## sürükleyip karelere bırakır; parça komşularına göre kendiliğinden döner ve
+## yanındaki boşta kalmış kablolar da ona doğru döner.
 ## Pilden çıkıp pile dönen halka tamamlanınca akım parlayarak akar, lambalar
 ## yanar; hepsi yanınca disko topu iner. Disko topuna dokununca devam edilir.
 ##
@@ -164,6 +165,8 @@ func _release() -> void:
 		if in_grid(cell) and not board.has(cell):
 			held["rot"] = ElectricLogic.best_rot(board, cell, held["type"], grid)
 			board[cell] = held
+			# Yanındaki boşta kalmış kablolar yeni parçaya doğru döner.
+			ElectricLogic.settle_neighbors(board, cell, grid)
 			Sfx.play("snap")
 		else:
 			counts[held["type"]] += 1  # tepsiye geri döner

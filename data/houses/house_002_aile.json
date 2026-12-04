@@ -1,0 +1,30 @@
+{
+  "id": "house_002_aile",
+  "neighbor": "komsu_aile",
+  "residents": ["komsu_aile_anne", "komsu_aile_baba", "komsu_aile_cocuk"],
+  "request": { "bedrooms": 3, "single_floor": false, "ramp": false, "pet": "cat" },
+  "plan": {
+    "grid": [8, 6],
+    "floors": 2,
+    "rooms": [
+      { "type": "bedroom", "min_cells": 6 },
+      { "type": "bedroom", "min_cells": 4 },
+      { "type": "bedroom", "min_cells": 4 },
+      { "type": "kitchen", "min_cells": 4 },
+      { "type": "living", "min_cells": 6 },
+      { "type": "bath", "min_cells": 3 }
+    ]
+  },
+  "electric": {
+    "grid": [6, 4],
+    "battery": [1, 1],
+    "bulbs": [[3, 0], [4, 2], [2, 3]],
+    "available": { "wire_straight": 8, "wire_corner": 6, "switch": 1 }
+  },
+  "quake": { "levels": 3, "brace_budget": 5 },
+  "rewards": [],
+  "age_variants": {
+    "6-7": { "show_numbers": false },
+    "8-10": { "show_numbers": true }
+  }
+}

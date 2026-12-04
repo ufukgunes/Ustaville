@@ -39,6 +39,12 @@ static func sprite(canvas: CanvasItem, texture: Texture2D, feet: Vector2, height
 	return rect
 
 
+## `sprite` gibi, ama görseli `box` kutusuna sığan en büyük boyda çizer.
+## Geniş grup görselleri (aile) tek kişilik görsellerle aynı yere sığsın diye.
+static func sprite_fit(canvas: CanvasItem, texture: Texture2D, feet: Vector2, box: Vector2) -> Rect2:
+	return sprite(canvas, texture, feet, minf(box.y, box.x * texture.get_height() / texture.get_width()))
+
+
 ## Oda türüne göre tek bir mobilya (yatak, ocak, küvet, koltuk); (0,0)'da ortalı.
 static func furniture(canvas: CanvasItem, type: String, s: float) -> void:
 	var body := Rect2(-s / 2.0, -s * 0.4, s, s * 0.8)
