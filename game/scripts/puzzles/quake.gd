@@ -61,6 +61,7 @@ var failing_at := 0  # bu sallamada evin çökeceği şiddet (0 = çökmez)
 var time := 0.0
 var help_visible := false
 var helper: HelperApprentice
+var going_to := ""
 
 
 func _ready() -> void:
@@ -131,7 +132,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _press(pos: Vector2) -> void:
-	if helper == null:  # sahne kurulamadı ya da atlanıyor
+	if helper == null or going_to != "":  # sahne kurulamadı, atlanıyor ya da çıkılıyor
+		return
+	if Doodles.home_hit(pos):
+		go_home()
 		return
 	drag_pos = pos
 	if mode == Mode.SAFE:
@@ -213,11 +217,29 @@ func _apprentice_solve() -> void:
 
 func _finish() -> void:
 	set_process(false)
+	_save_solution()
+	going_to = NEXT_SCENE
+	get_tree().change_scene_to_file(going_to)
+
+
+func _save_solution() -> void:
 	var house := HouseData.get_house(house_id)
 	Save.set_house_value(house_id, "quake_layout", {"braces": braces.duplicate(), "heavy": heavy})
 	Save.mark_puzzle_solved(house_id, "quake")
 	Save.mark_moved_in(house_id, house["rewards"])
-	get_tree().change_scene_to_file(NEXT_SCENE)
+
+
+## Mahalleye döner (ev düğmesi ya da Android geri tuşu). Damga vurulduysa ev
+## bitmiş sayılır: komşu taşınır ve ödüller açılır.
+func go_home() -> void:
+	if going_to != "" or helper == null:
+		return
+	if mode == Mode.SAFE:
+		_save_solution()
+	going_to = Flow.TOWN
+	set_process(false)
+	Sfx.play("tap")
+	get_tree().change_scene_to_file(going_to)
 
 
 # --- Yerleşim ---
@@ -338,6 +360,7 @@ func _draw() -> void:
 		_draw_brace(drag_pos, 120.0, 0.0, 1.0)
 	if mode == Mode.SAFE:
 		_draw_stamp()
+	Doodles.home_button(self)
 
 
 ## Düğme masa görselinin parçasıdır; burada yalnızca "bana bas" halkası ve

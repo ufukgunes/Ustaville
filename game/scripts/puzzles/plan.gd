@@ -56,6 +56,7 @@ var cat_angry := 0.0
 var build_t := 0.0
 var help_visible := false
 var helper: HelperApprentice
+var going_to := ""
 
 
 func _ready() -> void:
@@ -109,6 +110,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _press(pos: Vector2) -> void:
+	if helper == null or going_to != "":
+		return
+	if Doodles.home_hit(pos):
+		go_home()
+		return
 	if mode != Mode.IDLE:
 		return
 	helper.note_activity()
@@ -249,13 +255,31 @@ func _start_build() -> void:
 
 func _finish() -> void:
 	set_process(false)
+	_save_solution()
+	going_to = NEXT_SCENE
+	get_tree().change_scene_to_file(going_to)
+
+
+func _save_solution() -> void:
 	var layout: Array = []
 	for i in rects.size():
 		var r := rects[i]
 		layout.append({"type": types[i], "x": r.position.x, "y": r.position.y, "w": r.size.x, "h": r.size.y})
 	Save.set_house_value(house_id, "plan_layout", layout)
 	Save.mark_puzzle_solved(house_id, "plan")
-	get_tree().change_scene_to_file(NEXT_SCENE)
+
+
+## Mahalleye döner (ev düğmesi ya da Android geri tuşu). Plan o an geçerliyse
+## kaydedilir: çocuk döndüğünde ev sıradaki bulmacadan devam eder. İnşaat
+## başladıysa beklenir; o zaten sıradaki sahneye geçer.
+func go_home() -> void:
+	if going_to != "" or mode == Mode.BUILDING:
+		return
+	if solved and mode == Mode.IDLE:
+		_save_solution()
+	going_to = Flow.TOWN
+	Sfx.play("tap")
+	get_tree().change_scene_to_file(going_to)
 
 
 # --- Koordinatlar ---
@@ -314,6 +338,7 @@ func _draw() -> void:
 		_draw_door()
 	if help_visible:
 		Doodles.helper(self, help_pos(), time)
+	Doodles.home_button(self)
 
 
 func _draw_room(i: int) -> void:

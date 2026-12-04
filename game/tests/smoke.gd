@@ -35,6 +35,7 @@ func _run() -> void:
 	_test_parent()
 	_test_free_build()
 	_test_family_house()
+	_test_going_home()
 	_test_scenes_load()
 
 	_restore_saves(kept)
@@ -721,6 +722,75 @@ func _test_family_house() -> void:
 	check(is_equal_approx(hp.things[13]["pos"].y, hp.GROUND) and hp.things[13]["pos"].x > hp.house_rect().end.x, "aile evi: kaydıktan sonra herkes indiği yerde kalır")
 	hp.free()
 	house_data.current_id = HOUSE
+
+
+## Her ekrandan mahalleye dönülür (ev düğmesi ya da Android geri tuşu);
+## çözülmüş ama henüz onaylanmamış bulmaca kaybolmaz.
+func _test_going_home() -> void:
+	save.data["houses"] = {}
+	save.data["unlocked"] = []
+	var nav: Node = root.get_node("Nav")
+
+	var card: Node2D = load("res://scenes/request_card.tscn").instantiate()
+	root.add_child(card)
+	card._press(Doodles.HOME_POS)
+	check(card.going_to == Flow.TOWN, "eve dönüş: istek kartından mahalleye")
+	card.free()
+
+	var plan: Node2D = load("res://scenes/puzzles/plan.tscn").instantiate()
+	root.add_child(plan)
+	plan._press(Doodles.HOME_POS)
+	check(plan.going_to == Flow.TOWN and not save.is_puzzle_solved(HOUSE, "plan"), "eve dönüş: yarım kalan plan kaydedilmez")
+	plan._press(plan.room_px(plan.rects[0]).get_center())
+	check(plan.mode == plan.Mode.IDLE, "eve dönüş: çıkarken dokunuşlar yok sayılır")
+	plan.free()
+	plan = load("res://scenes/puzzles/plan.tscn").instantiate()
+	root.add_child(plan)
+	var rooms := PlanLogic.auto_layout(plan.mins, plan.plot)
+	for i in rooms.size():
+		plan._apprentice_place(i, rooms[i])
+	current_scene = plan
+	nav.go_back()  # Android geri tuşu
+	check(plan.going_to == Flow.TOWN and save.is_puzzle_solved(HOUSE, "plan")
+			and save.get_house_value(HOUSE, "plan_layout", []).size() == 3, "eve dönüş: geri tuşu geçerli planı kaydedip mahalleye döner")
+	current_scene = null
+	plan.free()
+
+	var el: Node2D = load("res://scenes/puzzles/electric.tscn").instantiate()
+	root.add_child(el)
+	for step in ElectricLogic.auto_solution(el.battery, el.bulbs, el.available):
+		el._apprentice_place(step)
+	el._press(Doodles.HOME_POS)
+	check(el.won and el.going_to == Flow.TOWN and save.is_puzzle_solved(HOUSE, "electric"), "eve dönüş: lambalar yandıysa elektrik çözülmüş sayılır")
+	el.free()
+
+	var q: Node2D = load("res://scenes/puzzles/quake.tscn").instantiate()
+	root.add_child(q)
+	q._press(Doodles.HOME_POS)
+	q._press(q.button_pos())
+	check(q.going_to == Flow.TOWN and q.mode == q.Mode.IDLE and save.get_house_value(HOUSE, "moved_in") != true,
+			"eve dönüş: yarım kalan Deprem Masası'nda komşu taşınmaz")
+	q.free()
+	q = load("res://scenes/puzzles/quake.tscn").instantiate()
+	root.add_child(q)
+	q._press(q.tray_pos(0))
+	q.drag_pos = q.bay_rect(1).get_center()
+	q._release()
+	q._press(q.button_pos())
+	_advance(q, 5.0)
+	q._press(Doodles.HOME_POS)
+	check(q.going_to == Flow.TOWN and save.get_house_value(HOUSE, "moved_in") == true and save.is_unlocked("slide"),
+			"eve dönüş: damga vurulduysa komşu taşınmış sayılır")
+	q.free()
+
+	var town: Node2D = load("res://scenes/town.tscn").instantiate()
+	root.add_child(town)
+	current_scene = town
+	nav.go_back()
+	check(town.going_to == "", "eve dönüş: mahallede geri tuşu bir şey yapmaz (oyun kapanmaz)")
+	current_scene = null
+	town.free()
+	check(ProjectSettings.get_setting("application/config/quit_on_go_back") == false, "eve dönüş: geri tuşu uygulamayı kapatmaz")
 
 
 func _advance(node: Node, seconds: float) -> void:

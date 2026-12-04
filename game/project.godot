@@ -13,6 +13,7 @@ config_version=5
 config/name="Ustaville"
 run/main_scene="res://scenes/town.tscn"
 config/icon="res://assets/icon.png"
+config/quit_on_go_back=false
 config/features=PackedStringArray("4.7", "GL Compatibility")
 
 [autoload]
@@ -20,6 +21,7 @@ config/features=PackedStringArray("4.7", "GL Compatibility")
 Save="*res://scripts/save.gd"
 HouseData="*res://scripts/house_data.gd"
 Sfx="*res://scripts/sfx.gd"
+Nav="*res://scripts/nav.gd"
 
 [display]
 

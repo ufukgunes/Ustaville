@@ -14,7 +14,6 @@ const TRAY_TOP := 880.0
 const TRAY_Y := 980.0
 const SLOT := 190.0
 const SLOT_RADIUS := 85.0
-const HOME_RADIUS := 62.0
 ## Parça -> ekrandaki genişliği. Yükseklik görselin oranından gelir.
 const WIDTHS := {
 	"wall_brick": 160.0, "wall_window": 160.0, "door": 104.0, "door_wide": 160.0,
@@ -74,10 +73,8 @@ func _press(pos: Vector2) -> void:
 	if going_to != "":
 		return
 	drag_pos = pos
-	if pos.distance_to(home_pos()) <= HOME_RADIUS:
-		going_to = Flow.TOWN
-		Sfx.play("tap")
-		get_tree().change_scene_to_file(going_to)
+	if Doodles.home_hit(pos):
+		go_home()
 		return
 	for k in types.size():
 		if pos.distance_to(slot_pos(k)) <= SLOT_RADIUS:
@@ -92,6 +89,14 @@ func _press(pos: Vector2) -> void:
 			grab = held["pos"] - pos
 			Sfx.play("tap")
 			return
+
+
+## Mahalleye döner (ev düğmesi ya da Android geri tuşu). Kurulan şey zaten kayıtlıdır.
+func go_home() -> void:
+	if going_to == "":
+		going_to = Flow.TOWN
+		Sfx.play("tap")
+		get_tree().change_scene_to_file(going_to)
 
 
 func _drag(pos: Vector2) -> void:
@@ -146,7 +151,7 @@ func slot_pos(k: int) -> Vector2:
 
 
 func home_pos() -> Vector2:
-	return Vector2(100.0, 100.0)
+	return Doodles.HOME_POS
 
 
 # --- Çizim ---
@@ -170,9 +175,4 @@ func _draw() -> void:
 	if not held.is_empty():
 		draw_texture_rect(Doodles.tex(held["type"]), piece_rect(held), false, Color(1, 1, 1, 0.85))
 
-	var hp := home_pos()
-	Doodles.button(self, hp, HOME_RADIUS, CREAM)
-	draw_rect(Rect2(hp + Vector2(-22, -4), Vector2(44, 30)), BRICK)
-	draw_set_transform(hp + Vector2(0, -4), 0.0, Vector2.ONE)
-	Doodles.roof(self, false, 70.0)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	Doodles.home_button(self)

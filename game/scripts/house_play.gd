@@ -31,7 +31,6 @@ const RESIDENT_HEIGHT := 290.0  # en uzun ev sakininin boyu
 const MIN_TOUCH := 120.0  # ekrandaki en küçük dokunma alanı (§7)
 const BULB_RADIUS := 75.0
 const BALL_RADIUS := 120.0
-const HOME_RADIUS := 62.0
 
 const CREAM := Color("FFF6E9")
 const OLIVE := Color("8DB36B")
@@ -223,10 +222,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func _press(pos: Vector2) -> void:
 	if going_to != "" or rooms.is_empty():
 		return
-	if pos.distance_to(home_pos()) <= HOME_RADIUS:
-		going_to = Flow.TOWN
-		Sfx.play("tap")
-		get_tree().change_scene_to_file(going_to)
+	if Doodles.home_hit(pos):
+		go_home()
 		return
 	var w := to_world(pos)
 	for i in range(things.size() - 1, -1, -1):
@@ -246,6 +243,14 @@ func _press(pos: Vector2) -> void:
 	if has_slide and slide_t < 0.0 and _near_slide(w):
 		slide_t = 0.0
 		Sfx.play("wheee")
+
+
+## Mahalleye döner (ev düğmesi ya da Android geri tuşu). Düzen zaten kayıtlıdır.
+func go_home() -> void:
+	if going_to == "":
+		going_to = Flow.TOWN
+		Sfx.play("tap")
+		get_tree().change_scene_to_file(going_to)
 
 
 func _drag(pos: Vector2) -> void:
@@ -370,7 +375,7 @@ func ball_pos() -> Vector2:
 
 ## Ekran koordinatı: düğme görüşle birlikte küçülmez.
 func home_pos() -> Vector2:
-	return Vector2(100.0, 100.0)
+	return Doodles.HOME_POS
 
 
 ## Kaydırak görselinin yeri: direği evin sağ duvarına yaslanır. Çok katlı evde
@@ -491,14 +496,7 @@ func _draw() -> void:
 		_world(b, sin(time * 3.0) * 0.15 if party else 0.0)
 		Doodles.sprite(self, ball_tex, Vector2(0, 130), 260.0)
 
-	# Mahalleye dönüş: küçük ev simgesi (ekran koordinatı).
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	var hp := home_pos()
-	Doodles.button(self, hp, HOME_RADIUS, CREAM)
-	draw_rect(Rect2(hp + Vector2(-22, -4), Vector2(44, 30)), BRICK)
-	draw_set_transform(hp + Vector2(0, -4), 0.0, Vector2.ONE)
-	Doodles.roof(self, false, 70.0)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	Doodles.home_button(self)  # ekran koordinatında; görüşle küçülmez
 
 
 func _draw_thing(thing: Dictionary) -> void:

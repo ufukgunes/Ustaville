@@ -11,6 +11,9 @@ const INK := Color("3D2E2A")
 const BRICK := Color("B5553C")
 const CONCRETE := Color("A9A39A")
 const HELPER_RADIUS := 90.0
+## Mahalleye dönüş düğmesi her ekranda aynı yerdedir (ekran koordinatı).
+const HOME_POS := Vector2(100.0, 100.0)
+const HOME_RADIUS := 62.0
 const ROOM_COLORS := {
 	"bedroom": Color("7A5C8E"),
 	"kitchen": Color("F4C95D"),
@@ -77,6 +80,20 @@ static func button(canvas: CanvasItem, pos: Vector2, radius: float, color: Color
 	canvas.draw_circle(pos + Vector2(0, 6), radius, INK)
 	canvas.draw_circle(pos, radius, color)
 	canvas.draw_arc(pos, radius, 0.0, TAU, 40, INK, 6.0)
+
+
+## Mahalleye dönüş düğmesi: krem zeminde küçük bir ev. Çizimden sonra transform sıfırdır.
+static func home_button(canvas: CanvasItem) -> void:
+	canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	button(canvas, HOME_POS, HOME_RADIUS, CREAM)
+	canvas.draw_rect(Rect2(HOME_POS + Vector2(-22, -4), Vector2(44, 30)), BRICK)
+	canvas.draw_set_transform(HOME_POS + Vector2(0, -4), 0.0, Vector2.ONE)
+	roof(canvas, false, 70.0)
+	canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+static func home_hit(pos: Vector2) -> bool:
+	return pos.distance_to(HOME_POS) <= HOME_RADIUS
 
 
 ## Komşunun kedisi; `c` gövdesinin ortasıdır. Kızınca tüyleri kabarır ve titrer.

@@ -92,6 +92,11 @@ func go_town() -> void:
 		get_tree().change_scene_to_file(going_to)
 
 
+## Android geri tuşu da mahalleye döner.
+func go_home() -> void:
+	go_town()
+
+
 func _disarm_and_refresh() -> void:
 	reset_armed = false
 	refresh()

@@ -59,8 +59,18 @@ func _unhandled_input(event: InputEvent) -> void:
 		touch_index = -1
 
 
+## Mahalleye döner (ev düğmesi ya da Android geri tuşu).
+func go_home() -> void:
+	if going_to == "":
+		going_to = Flow.TOWN
+		Sfx.play("tap")
+		get_tree().change_scene_to_file(going_to)
+
+
 func _press(pos: Vector2) -> void:
-	if going_to == "" and pos.distance_to(go_pos()) <= GO_RADIUS:
+	if Doodles.home_hit(pos):
+		go_home()
+	elif going_to == "" and pos.distance_to(go_pos()) <= GO_RADIUS:
 		var solved := {}
 		for puzzle in Flow.PUZZLE_ORDER:
 			solved[puzzle] = Save.is_puzzle_solved(house_id, puzzle)
@@ -116,7 +126,7 @@ func _draw() -> void:
 	draw_rect(Rect2(-9, -30, 18, 90), INK, false, 4.0)
 	draw_rect(Rect2(-42, -62, 84, 40), CONCRETE)
 	draw_rect(Rect2(-42, -62, 84, 40), INK, false, 5.0)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	Doodles.home_button(self)
 
 
 ## Geçerli transform'un (0,0) noktasına ortalı simge çizer.

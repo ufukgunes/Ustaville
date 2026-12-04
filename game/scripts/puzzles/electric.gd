@@ -57,6 +57,7 @@ var cat_puff := 0.0
 var sparks: Array[Dictionary] = []  # {"pos", "t"}
 var help_visible := false
 var helper: HelperApprentice
+var going_to := ""
 
 
 func _ready() -> void:
@@ -110,6 +111,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _press(pos: Vector2) -> void:
+	if helper == null or going_to != "":
+		return
+	if Doodles.home_hit(pos):
+		go_home()
+		return
 	if mode != Mode.IDLE:
 		return
 	helper.note_activity()
@@ -246,6 +252,12 @@ func _apprentice_place(step: Dictionary) -> void:
 
 func _finish() -> void:
 	set_process(false)
+	_save_solution()
+	going_to = NEXT_SCENE
+	get_tree().change_scene_to_file(going_to)
+
+
+func _save_solution() -> void:
 	var layout: Array = []
 	for cell: Vector2i in board:
 		var piece: Dictionary = board[cell]
@@ -253,7 +265,18 @@ func _finish() -> void:
 			layout.append({"type": piece["type"], "x": cell.x, "y": cell.y, "rot": piece["rot"]})
 	Save.set_house_value(house_id, "electric_layout", layout)
 	Save.mark_puzzle_solved(house_id, "electric")
-	get_tree().change_scene_to_file(NEXT_SCENE)
+
+
+## Mahalleye döner (ev düğmesi ya da Android geri tuşu). Lambalar bir kez
+## yandıysa bulmaca çözülmüş sayılır ve kaydedilir.
+func go_home() -> void:
+	if going_to != "":
+		return
+	if won:
+		_save_solution()
+	going_to = Flow.TOWN
+	Sfx.play("tap")
+	get_tree().change_scene_to_file(going_to)
 
 
 # --- Koordinatlar ---
@@ -333,6 +356,7 @@ func _draw() -> void:
 		Doodles.helper(self, help_pos(), time)
 	if mode == Mode.DRAG:
 		_draw_piece(drag_pos, held, -1)
+	Doodles.home_button(self)
 
 
 ## `flow` >= 0 ise parça canlı halkanın üstündedir; değer halkadaki sırasıdır.
