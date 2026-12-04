@@ -6,6 +6,10 @@ extends Node2D
 ##   Lambalar: dokun = o odanın ışığı açılır / kapanır
 ##   Disko topu (ödül): dokun = parti ışıkları
 ##   Kaydırak (ödül): dokun = evdekiler ve kedi sırayla kayar
+##   Ağaç ev (ödül): dokun = kedi zıplayıp çıkar / iner; sahanlığa bırakılan orada kalır
+##   Gizli geçit (ödül): ilk ve son odada birer kitaplık. Dokun = en yakındaki
+##   (ev sakini ya da kedi) kitaplığa girer, öbüründen fırlar. Kitaplığın
+##   üstüne sürükleyip bırakmak da aynısını yapar.
 ##   Sol üstteki ev düğmesi mahalleye döner.
 ##
 ## Odalar çocuğun Plan bulmacasında kurduğu yerleşime göre dizilir: arsanın
@@ -32,6 +36,12 @@ const STAND_ASIDE := 80.0  # ev sakini odanın ortasındaki lambanın bu kadar s
 const MIN_TOUCH := 120.0  # ekrandaki en küçük dokunma alanı (§7)
 const BULB_RADIUS := 75.0
 const BALL_RADIUS := 120.0
+const TREE_WIDTH := 300.0
+const TREE_GAP := 120.0  # ağaç evle ev (ya da rampa) arası
+const DOOR := Vector2(92.0, 180.0)  # gizli geçidin kitaplığı
+const DOOR_INSET := 16.0  # kitaplık odanın duvarından bu kadar içeride
+const PASSAGE_SECONDS := 1.2
+const FLY_SECONDS := 0.45
 
 const CREAM := Color("FFF6E9")
 const OLIVE := Color("8DB36B")
@@ -52,8 +62,15 @@ var lights: Array[bool] = []
 var has_slide := false
 var has_ball := false
 var has_ramp := false
+var has_treehouse := false
+var has_passage := false
 var party := false
 var slide_t := -1.0  # < 0: kimse kaymıyor
+## Havada süzülenler (ağaç eve zıplayan kedi, geçide giren ya da çıkan):
+## {"i", "from", "to", "t" (0..1), "dur", "arc"}. Bu sırada yerçekimi işlemez.
+var flights: Array[Dictionary] = []
+## Gizli geçitteki yolculuk: {"i", "from" (kapı 0/1), "t" (0..1)}; boşsa kimse yok.
+var passage: Dictionary = {}
 var view_scale := 1.0
 ## Oynanabilir şeyler: {"kind": furniture|cat|neighbor, "type", "pos" (ayak
 ## noktası, dünya), "hop"}; ev sakinlerinde ayrıca "tex" ve "height".
@@ -88,15 +105,22 @@ func _ready() -> void:
 	for i in rooms.size():
 		lights.append(true)
 	heavy = bool(Save.get_house_value(house_id, "quake_layout", {}).get("heavy", false))
-	has_slide = Save.is_unlocked("slide")
-	has_ball = Save.is_unlocked("disco_ball")
+	has_slide = HouseData.is_unlocked("slide")
+	has_ball = HouseData.is_unlocked("disco_ball")
+	has_treehouse = HouseData.is_unlocked("treehouse")
+	has_passage = HouseData.is_unlocked("secret_passage") and rooms.size() >= 2
 	has_ramp = bool(house["request"].get("ramp", false))
 	view_scale = fit_scale()
 
 	for i in rooms.size():
 		var r := room_rect(i)
+		var spots := [0.3, 0.7]
+		if has_passage and i == 0:
+			spots = [0.5, 0.8]  # kitaplık sol duvarda
+		elif has_passage and i == rooms.size() - 1:
+			spots = [0.2, 0.5]  # kitaplık sağ duvarda
 		for k in 2:
-			_add_thing("furniture", rooms[i], Vector2(r.position.x + r.size.x * (0.3 + k * 0.4), r.end.y - FLOOR_THICK))
+			_add_thing("furniture", rooms[i], Vector2(r.position.x + r.size.x * spots[k], r.end.y - FLOOR_THICK))
 	_add_thing("cat", "", room_floor(0))
 	var names := HouseData.residents(house_id)
 	var textures: Array[Texture2D] = []
@@ -196,12 +220,20 @@ func _process(delta: float) -> void:
 		if slide_t >= 1.0 + (order.size() - 1) * SLIDE_GAP:
 			slide_t = -1.0
 			_store_layout()  # herkes indiği yerde kalır
+	if not passage.is_empty():
+		active_anim = true
+		_advance_passage(delta)
+	if not flights.is_empty():
+		active_anim = true
+		_advance_flights(delta)
+	for f in flights:
+		riding[f["i"]] = true
 	for i in things.size():
 		var thing := things[i]
 		if thing["hop"] > 0.0:
 			active_anim = true
 			thing["hop"] = maxf(0.0, thing["hop"] - delta)
-		if (mode == Mode.DRAG and i == active) or riding.has(i):
+		if (mode == Mode.DRAG and i == active) or riding.has(i) or thing.get("hidden", false):
 			continue
 		var rest := rest_y(thing["pos"])
 		if thing["pos"].y < rest:
@@ -211,6 +243,98 @@ func _process(delta: float) -> void:
 			thing["pos"].y = rest  # döşemenin altında kalmaz
 	if active_anim or mode == Mode.DRAG:
 		queue_redraw()
+
+
+## Kaydırak, geçit ya da süzülme sürerken yenisi başlamaz: aynı kişiyi iki
+## hareket birden çekiştirmesin.
+func busy() -> bool:
+	return slide_t >= 0.0 or not passage.is_empty() or not flights.is_empty()
+
+
+## `i`. şeyi `to` noktasına bir yay çizerek götürür.
+func fly(i: int, to: Vector2, seconds := FLY_SECONDS, arc := 120.0) -> void:
+	flights.append({"i": i, "from": things[i]["pos"], "to": to, "t": 0.0, "dur": seconds, "arc": arc})
+	queue_redraw()
+
+
+func _advance_flights(delta: float) -> void:
+	var landed := false
+	for f in flights.duplicate():
+		f["t"] = minf(1.0, f["t"] + delta / f["dur"])
+		var p: float = f["t"]
+		things[f["i"]]["pos"] = f["from"].lerp(f["to"], p) - Vector2(0.0, sin(p * PI) * f["arc"])
+		if p >= 1.0:
+			flights.erase(f)
+			landed = true
+	if landed and passage.is_empty():
+		_store_layout()
+
+
+## Geçit yolculuğu: kitaplığa süzülür (0..0.35), içeride kaybolur, 0.6'da
+## öbür kitaplıktan fırlar. Kitaplıklar sırayla açılıp kapanır (door_open).
+func _advance_passage(delta: float) -> void:
+	var before: float = passage["t"]
+	passage["t"] = before + delta / PASSAGE_SECONDS
+	var i: int = passage["i"]
+	var to: int = 1 - int(passage["from"])
+	if before < 0.35 and passage["t"] >= 0.35:
+		flights = flights.filter(func(f: Dictionary) -> bool: return f["i"] != i)
+		things[i]["hidden"] = true
+	if before < 0.6 and passage["t"] >= 0.6:
+		things[i]["hidden"] = false
+		things[i]["pos"] = door_feet(to)
+		fly(i, door_feet(to) + Vector2(140.0 if to == 0 else -140.0, 0.0), FLY_SECONDS, 90.0)
+		Sfx.play({"cat": "meow", "neighbor": "giggle"}.get(things[i]["kind"], "boing"))
+	if passage["t"] >= 1.0:
+		passage = {}
+		if flights.is_empty():
+			_store_layout()
+
+
+## `i`. şeyi `k`. kitaplıktan geçide sokar.
+func start_passage(i: int, k: int) -> void:
+	passage = {"i": i, "from": k, "t": 0.0}
+	fly(i, door_feet(k), FLY_SECONDS * 0.8, 60.0)
+	Sfx.play("whoosh")
+
+
+## Kitaplık ne kadar açık (0..1): giriş kapısı yolculuğun ilk yarısında,
+## çıkış kapısı ikinci yarısında açılıp kapanır.
+func door_open(k: int) -> float:
+	if passage.is_empty():
+		return 0.0
+	var t: float = passage["t"]
+	var a := 0.0 if k == passage["from"] else 0.45
+	var u := (t - a) / 0.55
+	if u < 0.0 or u > 1.0:
+		return 0.0
+	return clampf(minf(u, 1.0 - u) * 4.0, 0.0, 1.0)
+
+
+## Geçide girebilecek, `world` noktasına en yakın ev sakini ya da kedi; yoksa -1.
+func nearest_rider(world: Vector2) -> int:
+	var best := -1
+	for i in riders():
+		if things[i].get("hidden", false):
+			continue
+		if best < 0 or world.distance_to(things[i]["pos"]) < world.distance_to(things[best]["pos"]):
+			best = i
+	return best
+
+
+## Ağaç eve dokununca kedi sahanlığa zıplar; zaten oradaysa iner.
+func _tree_tap() -> void:
+	var cat := -1
+	for i in things.size():
+		if things[i]["kind"] == "cat":
+			cat = i
+	if cat < 0:
+		return
+	if on_tree(things[cat]["pos"]):
+		fly(cat, Vector2(treehouse_x() + TREE_WIDTH * 0.65, GROUND), FLY_SECONDS * 1.3, 140.0)
+	else:
+		fly(cat, Vector2(treehouse_x() - TREE_WIDTH * 0.15, tree_floor()), FLY_SECONDS * 1.6, 220.0)
+	Sfx.play("meow")
 
 
 # --- Dokunma (tek parmak) ---
@@ -237,6 +361,8 @@ func _press(pos: Vector2) -> void:
 		return
 	var w := to_world(pos)
 	for i in range(things.size() - 1, -1, -1):
+		if things[i].get("hidden", false) or flights.any(func(f: Dictionary) -> bool: return f["i"] == i):
+			continue
 		if hit_rect(things[i]).has_point(w):
 			mode = Mode.PRESSED
 			active = i
@@ -251,7 +377,19 @@ func _press(pos: Vector2) -> void:
 		Sfx.play("party" if party else "click")
 		queue_redraw()
 		return
-	if has_slide and slide_t < 0.0 and _near_slide(w):
+	if busy():
+		return
+	if has_passage:
+		for k in 2:
+			if door_rect(k).grow(12.0).has_point(w):
+				var rider := nearest_rider(door_feet(k))
+				if rider >= 0:
+					start_passage(rider, k)
+				return
+	if has_treehouse and treehouse_rect().has_point(w):
+		_tree_tap()
+		return
+	if has_slide and _near_slide(w):
 		slide_t = 0.0
 		Sfx.play("wheee")
 		queue_redraw()
@@ -286,8 +424,12 @@ func _release() -> void:
 			Sfx.play({"cat": "meow", "neighbor": "giggle"}.get(things[active]["kind"], "boing"))
 			queue_redraw()
 	elif mode == Mode.DRAG:
-		Sfx.play("pop")
-		_store_layout()
+		var door := door_under(things[active]["pos"])
+		if door >= 0 and things[active]["kind"] != "furniture" and not busy():
+			start_passage(active, door)
+		else:
+			Sfx.play("pop")
+			_store_layout()
 		queue_redraw()
 	mode = Mode.IDLE
 	active = -1
@@ -303,7 +445,9 @@ func center_x() -> float:
 func fit_scale() -> float:
 	var vp := get_viewport_rect().size
 	var house := house_rect()
-	var half_width := slide_rect().end.x - center_x()  # kaydırak en uzağa uzanan parçadır
+	var half_width := slide_rect().end.x - center_x()  # sağda en uzağa kaydırak uzanır
+	if has_treehouse:
+		half_width = maxf(half_width, center_x() - treehouse_rect().position.x)  # solda ağaç ev
 	var height := house.size.y + 11.0 + Doodles.roof_height(true, house.size.x + 80.0)
 	return minf(1.0, minf((vp.x / 2.0 - 20.0) / half_width, (GROUND - 20.0) / height))
 
@@ -354,8 +498,10 @@ func room_floor(i: int) -> Vector2:
 
 
 ## Bırakılan şeyin ineceği yükseklik: evin içinde ayağının altındaki ilk
-## döşeme, evin dışında çimen.
+## döşeme, ağaç evin sahanlığı, evin dışında çimen.
 func rest_y(pos: Vector2) -> float:
+	if has_treehouse and on_tree(pos):
+		return tree_floor()
 	var h := house_rect()
 	if pos.x <= h.position.x or pos.x >= h.end.x:
 		return GROUND
@@ -385,8 +531,54 @@ func _toggle_light(i: int) -> void:
 	queue_redraw()
 
 
+## Disko topu evin sağ üstünde, kaydırağın üstünde asılıdır (sol ağaç evindir).
 func ball_pos() -> Vector2:
-	return house_rect().position + Vector2(-180.0, -270.0)
+	var h := house_rect()
+	return Vector2(h.end.x + 180.0, h.position.y - 270.0)
+
+
+## Ağaç evin gövdesinin x'i: evin solunda, rampa varsa rampanın da solunda.
+func treehouse_x() -> float:
+	return house_rect().position.x - (300.0 if has_ramp else 0.0) - TREE_GAP - TREE_WIDTH / 2.0
+
+
+## Ağaç evin bütün resmi (dokunma alanı).
+func treehouse_rect() -> Rect2:
+	var height := TREE_WIDTH * Doodles.TREE_HEIGHT
+	return Rect2(treehouse_x() - TREE_WIDTH / 2.0, GROUND - height, TREE_WIDTH, height)
+
+
+## Sahanlığın üst çizgisi.
+func tree_floor() -> float:
+	return GROUND - TREE_WIDTH * Doodles.TREE_FLOOR
+
+
+## Nokta sahanlığın üstünde mi (bırakılınca oraya iner mi)?
+func on_tree(pos: Vector2) -> bool:
+	return absf(pos.x - treehouse_x()) <= TREE_WIDTH * 0.45 and pos.y <= tree_floor() + 1.0
+
+
+## Gizli geçidin `k`. kitaplığı: 0 = ilk odanın sol duvarı, 1 = son odanın sağ duvarı.
+func door_rect(k: int) -> Rect2:
+	var r := room_rect(0 if k == 0 else rooms.size() - 1)
+	var x := r.position.x + DOOR_INSET if k == 0 else r.end.x - DOOR_INSET - DOOR.x
+	return Rect2(x, r.end.y - FLOOR_THICK - DOOR.y, DOOR.x, DOOR.y)
+
+
+func door_feet(k: int) -> Vector2:
+	var r := door_rect(k)
+	return Vector2(r.get_center().x, r.end.y)
+
+
+## Ayak noktası bir kitaplığın önündeyse o kitaplık; değilse -1.
+func door_under(feet: Vector2) -> int:
+	if not has_passage:
+		return -1
+	for k in 2:
+		var r := door_rect(k).grow(30.0)
+		if r.has_point(feet) or r.has_point(feet - Vector2(0.0, 60.0)):
+			return k
+	return -1
 
 
 ## Ekran koordinatı: düğme görüşle birlikte küçülmez.
@@ -485,11 +677,18 @@ func _draw() -> void:
 		draw_texture_rect(ramp_tex, Rect2(h.position.x - 300.0, GROUND - ramp_size.y + 8.0, 300.0, ramp_size.y), false)
 	if has_slide:
 		draw_texture_rect(slide_tex, slide_rect(), false)
+	if has_treehouse:
+		_world(Vector2(treehouse_x(), GROUND))
+		Doodles.treehouse(self, TREE_WIDTH)
+		_world()
 
 	for i in rooms.size():
 		var r := room_rect(i)
 		draw_rect(r, CREAM)
 		draw_rect(Rect2(r.position.x, r.end.y - FLOOR_THICK, r.size.x, FLOOR_THICK), Doodles.SIMIT)
+	if has_passage:
+		for k in 2:
+			Doodles.bookcase(self, door_rect(k), door_open(k), k == 0)
 	for thing in things:
 		_draw_thing(thing)
 	for i in rooms.size():
@@ -516,6 +715,8 @@ func _draw() -> void:
 
 
 func _draw_thing(thing: Dictionary) -> void:
+	if thing.get("hidden", false):
+		return
 	var p: Vector2 = thing["pos"] - Vector2(0, sin(thing["hop"] / HOP_SECONDS * PI) * 50.0)
 	match thing["kind"]:
 		"neighbor":

@@ -22,7 +22,7 @@
     "available": { "wire_straight": 8, "wire_corner": 6, "switch": 1 }
   },
   "quake": { "levels": 3, "brace_budget": 5 },
-  "rewards": [],
+  "rewards": ["treehouse"],
   "age_variants": {
     "6-7": { "show_numbers": false },
     "8-10": { "show_numbers": true }

@@ -18,7 +18,7 @@
     "available": { "wire_straight": 10, "wire_corner": 5, "switch": 1 }
   },
   "quake": { "levels": 4, "brace_budget": 3 },
-  "rewards": [],
+  "rewards": ["secret_passage"],
   "age_variants": {
     "6-7": { "show_numbers": false },
     "8-10": { "show_numbers": true }

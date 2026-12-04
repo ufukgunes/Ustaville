@@ -39,6 +39,7 @@ func _run() -> void:
 	_test_parent()
 	_test_free_build()
 	_test_family_house()
+	_test_new_rewards()
 	_test_going_home()
 	_test_drafts()
 	_test_screen_shapes()
@@ -1059,6 +1060,80 @@ func _touch(pos: Vector2, pressed: bool) -> InputEventScreenTouch:
 	event.position = pos
 	event.pressed = pressed
 	return event
+
+
+## Ağaç ev (2. ev) ve gizli geçit (3. ev): mucit evinde, bütün evlere taşınılmış.
+func _test_new_rewards() -> void:
+	var bad: Dictionary = house_data.get_house(HOUSE3).duplicate(true)
+	bad["rewards"] = ["roket"]
+	check(house_data.validate(bad).has("bilinmeyen ödül: roket"), "ödüller: bilinmeyen ödül adı reddedilir")
+
+	save.data["unlocked"] = ["slide", "disco_ball"]  # eski kayıt: ağaç ev ve geçit yazılmamış
+	save.data["houses"] = {HOUSE: {"moved_in": true}, HOUSE2: {"moved_in": true}}
+	check(house_data.is_unlocked("treehouse") and not house_data.is_unlocked("secret_passage"),
+			"ödüller: taşınılmış evin sonradan eklenen ödülü eski kayıtta da açık")
+	save.data["houses"][HOUSE3] = {"moved_in": true}
+	house_data.current_id = HOUSE3
+	var hp: Node2D = load("res://scenes/house_play.tscn").instantiate()
+	root.add_child(hp)
+	check(hp.has_treehouse and hp.has_passage and hp.has_slide and hp.has_ball, "evde oyun: dört ödül de evde")
+	var vp: Vector2 = hp.get_viewport_rect().size
+	var tree_left: Vector2 = hp.to_screen(hp.treehouse_rect().position)
+	var ball_right: Vector2 = hp.to_screen(hp.ball_pos() + Vector2(hp.BALL_RADIUS, 0))
+	var slide_right: Vector2 = hp.to_screen(hp.slide_rect().end)
+	check(tree_left.x >= 0.0 and ball_right.x <= vp.x and slide_right.x <= vp.x, "evde oyun: ağaç ev, kaydırak ve disko topu ekranda")
+	var ball_box := Rect2(hp.ball_pos() - Vector2(130, 130), Vector2(260, 260))
+	check(not ball_box.intersects(hp.treehouse_rect()) and not ball_box.intersects(hp.house_rect()), "evde oyun: disko topu ağaç eve ve eve binmez")
+
+	var cat_i := -1
+	for i in hp.things.size():
+		if hp.things[i]["kind"] == "cat":
+			cat_i = i
+	var cat: Dictionary = hp.things[cat_i]
+	hp._press(hp.to_screen(Vector2(hp.treehouse_x(), hp.GROUND - 100.0)))  # gövde
+	hp._release()
+	check(hp.flights.size() == 1, "ağaç ev: dokununca kedi zıplar")
+	_advance(hp, 1.5)
+	check(hp.flights.is_empty() and hp.on_tree(cat["pos"]) and is_equal_approx(cat["pos"].y, hp.tree_floor()), "ağaç ev: kedi sahanlıkta kalır")
+	hp._press(hp.to_screen(Vector2(hp.treehouse_x(), hp.GROUND - 100.0)))  # gövde
+	hp._release()
+	_advance(hp, 1.5)
+	check(is_equal_approx(cat["pos"].y, hp.GROUND) and not hp.on_tree(cat["pos"]), "ağaç ev: ikinci dokunuşta kedi iner")
+	var neighbor_i: int = hp.riders()[0]
+	var neighbor: Dictionary = hp.things[neighbor_i]
+	var held_at: Vector2 = hp.thing_rect(neighbor).get_center()  # gövdesinden tutulur, ayağı aşağıda
+	hp._press(hp.to_screen(held_at))
+	hp._drag(hp.to_screen(Vector2(hp.treehouse_x(), hp.tree_floor() - 80.0) - (neighbor["pos"] - held_at)))
+	hp._release()
+	_advance(hp, 1.0)
+	check(is_equal_approx(neighbor["pos"].y, hp.tree_floor()), "ağaç ev: sahanlığa bırakılan komşu orada kalır")
+
+	# Gizli geçit: kitaplığa dokununca en yakındaki girer, öbür kitaplıktan çıkar.
+	var near0: int = hp.nearest_rider(hp.door_feet(0))
+	hp._press(hp.to_screen(hp.door_rect(0).get_center() + Vector2(0, -60)))
+	hp._release()
+	check(not hp.passage.is_empty() and hp.passage["i"] == near0, "gizli geçit: dokununca en yakındaki girer")
+	_advance(hp, 0.5)
+	check(hp.things[near0].get("hidden", false) and hp.door_open(0) > 0.0, "gizli geçit: içerideyken görünmez, kitaplık açık")
+	_advance(hp, 1.2)
+	var out: Vector2 = hp.things[near0]["pos"]
+	check(hp.passage.is_empty() and not hp.things[near0].get("hidden", false)
+			and out.distance_to(hp.door_feet(1) + Vector2(-140, 0)) < 1.0, "gizli geçit: son odadaki kitaplıktan çıkar")
+	check(hp.door_open(0) == 0.0 and hp.door_open(1) == 0.0, "gizli geçit: kitaplıklar kapanır")
+	# Kitaplığa sürükleyip bırakmak da geçide sokar.
+	hp._press(hp.to_screen(hp.thing_rect(neighbor).get_center()))
+	hp._drag(hp.to_screen(hp.door_rect(1).get_center()))
+	hp._release()
+	check(not hp.passage.is_empty() and hp.passage["from"] == 1, "gizli geçit: kitaplığa bırakılan girer")
+	_advance(hp, 2.0)
+	check(neighbor["pos"].distance_to(hp.door_feet(0) + Vector2(140, 0)) < 1.0, "gizli geçit: ilk odadan çıkar")
+	hp.free()
+	hp = load("res://scenes/house_play.tscn").instantiate()
+	root.add_child(hp)
+	check(hp.things[neighbor_i]["pos"].distance_to(hp.door_feet(0) + Vector2(140, 0)) < 1.0
+			and hp.things[near0]["pos"].distance_to(hp.door_feet(1) + Vector2(-140, 0)) < 1.0, "gizli geçit: çıktıkları yer hatırlanır")
+	hp.free()
+	house_data.current_id = HOUSE
 
 
 func _advance(node: Node, seconds: float) -> void:

@@ -23,6 +23,8 @@ const MAX_WALL := Vector2i(8, 4)
 const MAX_FLOORS := 2
 const MAX_COLUMNS := 4  # bir kattaki oda sayısı
 const MAX_LEVELS := 5
+## Taşınınca açılabilen ödüller (CLAUDE.md §6.6). Evde oyun ve serbest mod bunları tanır.
+const REWARDS: Array[String] = ["slide", "disco_ball", "treehouse", "secret_passage"]
 
 var houses: Dictionary = {}
 var errors: Array[String] = []
@@ -101,6 +103,17 @@ func residents(id: String) -> Array[String]:
 	return result
 
 
+## Ödül açık mı: kayıtta açılmış ya da taşınılmış bir evin ödülü. Ev verisine
+## sonradan eklenen ödül, o eve çoktan taşınmış eski kayıtlarda da açılır.
+func is_unlocked(item: String) -> bool:
+	if Save.is_unlocked(item):
+		return true
+	for id: String in houses:
+		if Save.get_house_value(id, "moved_in", false) == true and houses[id]["rewards"].has(item):
+			return true
+	return false
+
+
 ## Sorunların listesini döndürür; boş liste = geçerli ve oynanabilir ev.
 static func validate(house: Variant) -> Array[String]:
 	var problems: Array[String] = []
@@ -114,6 +127,10 @@ static func validate(house: Variant) -> Array[String]:
 			problems.append("%s bir nesne olmalı" % key)
 	if house.has("rewards") and typeof(house["rewards"]) != TYPE_ARRAY:
 		problems.append("rewards bir liste olmalı")
+	elif house.has("rewards"):
+		for reward: Variant in house["rewards"]:
+			if not REWARDS.has(reward):
+				problems.append("bilinmeyen ödül: %s" % str(reward))
 	if not problems.is_empty():
 		return problems
 

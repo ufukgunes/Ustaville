@@ -72,6 +72,67 @@ static func furniture(canvas: CanvasItem, type: String, s: float) -> void:
 			canvas.draw_rect(Rect2(-s * 0.3, -s * 0.1, s * 0.6, s * 0.35), CREAM)
 
 
+## Ağaç ev (ödül): gövdenin dibi (0,0)'da, `s` genişliğinde. Yüksekliği ~1.55 s.
+## Sahanlığın üstü TREE_FLOOR x s yukarıdadır; oraya bırakılan orada kalır.
+const TREE_FLOOR := 0.9
+const TREE_HEIGHT := 1.55
+
+static func treehouse(canvas: CanvasItem, s: float) -> void:
+	var olive := Color("8DB36B")
+	var bark := SIMIT.darkened(0.3)
+	for leaf: Vector3 in [Vector3(-0.3, -1.12, 0.26), Vector3(0.3, -1.1, 0.26), Vector3(0.0, -1.27, 0.3), Vector3(-0.1, -0.98, 0.2)]:
+		canvas.draw_circle(Vector2(leaf.x, leaf.y) * s, leaf.z * s + 5.0, INK)
+		canvas.draw_circle(Vector2(leaf.x, leaf.y) * s, leaf.z * s, olive)
+	var trunk := Rect2(-0.08 * s, -TREE_FLOOR * s, 0.16 * s, TREE_FLOOR * s)
+	canvas.draw_rect(trunk, bark)
+	canvas.draw_rect(trunk, INK, false, 4.0)
+	canvas.draw_line(Vector2(0.06, -0.55) * s, Vector2(0.24, -0.72) * s, INK, 0.05 * s + 6.0)
+	canvas.draw_line(Vector2(0.06, -0.55) * s, Vector2(0.24, -0.72) * s, bark, 0.05 * s)
+	# Sahanlık ve ip merdiven
+	var deck := Rect2(-0.45 * s, -TREE_FLOOR * s, 0.9 * s, 0.06 * s)
+	for x: float in [0.3, 0.4]:
+		canvas.draw_line(Vector2(x, -TREE_FLOOR + 0.06) * s, Vector2(x, 0.0) * s, SIMIT, 5.0)
+	for k in 6:
+		var y := (-TREE_FLOOR + 0.18 + k * 0.13) * s
+		canvas.draw_line(Vector2(0.3 * s, y), Vector2(0.4 * s, y), SIMIT, 5.0)
+	# Kulübe: tahta duvar, yuvarlak pencere, sarı çatı
+	var hut := Rect2(-0.3 * s, -(TREE_FLOOR + 0.34) * s, 0.6 * s, 0.34 * s)
+	canvas.draw_rect(hut, SIMIT.lightened(0.15))
+	for k in range(1, 4):
+		var y := hut.position.y + hut.size.y * k / 4.0
+		canvas.draw_line(Vector2(hut.position.x, y), Vector2(hut.end.x, y), SIMIT.darkened(0.15), 3.0)
+	canvas.draw_rect(hut, INK, false, 4.0)
+	canvas.draw_circle(hut.get_center() + Vector2(0.1 * s, 0.0), 0.07 * s + 4.0, INK)
+	canvas.draw_circle(hut.get_center() + Vector2(0.1 * s, 0.0), 0.07 * s, Color("8CC7E0"))
+	var roof_pts := PackedVector2Array([Vector2(-0.38 * s, hut.position.y), Vector2(0.38 * s, hut.position.y), Vector2(0.0, hut.position.y - 0.22 * s)])
+	canvas.draw_colored_polygon(roof_pts, SUNFLOWER)
+	roof_pts.append(roof_pts[0])
+	canvas.draw_polyline(roof_pts, INK, 4.0)
+	canvas.draw_rect(deck, SIMIT)
+	canvas.draw_rect(deck, INK, false, 4.0)
+
+
+## Gizli geçidin kitaplığı (ödül). `rect` kapalı kitaplığın yeri; `open` 0..1
+## arasında menteşesi üstünde döner ve arkasındaki karanlık geçit görünür.
+static func bookcase(canvas: CanvasItem, rect: Rect2, open: float, hinge_left: bool) -> void:
+	if open > 0.0:
+		canvas.draw_rect(rect, INK)
+		canvas.draw_circle(rect.get_center() + Vector2(0, -rect.size.y * 0.15), rect.size.x * 0.12, SUNFLOWER)  # içeride bir göz kırpan ışık
+	var w := rect.size.x * (1.0 - 0.8 * clampf(open, 0.0, 1.0))
+	var panel := Rect2(rect.position.x if hinge_left else rect.end.x - w, rect.position.y, w, rect.size.y)
+	canvas.draw_rect(panel, SIMIT)
+	var books: Array[Color] = [TOMATO, Color("8CC7E0"), SUNFLOWER, Color("7A5C8E"), Color("8DB36B")]
+	var shelf_h := panel.size.y / 4.0
+	for row in 4:
+		var y := panel.position.y + row * shelf_h
+		for b in 4:
+			var bw := panel.size.x * 0.8 / 4.0
+			var bh := shelf_h * (0.6 + 0.12 * ((row + b) % 3))
+			canvas.draw_rect(Rect2(panel.position.x + panel.size.x * 0.1 + b * bw, y + shelf_h - bh, bw - 2.0, bh - 4.0), books[(row * 2 + b) % books.size()])
+		canvas.draw_line(Vector2(panel.position.x, y + shelf_h), Vector2(panel.end.x, y + shelf_h), INK, 4.0)
+	canvas.draw_rect(panel, INK, false, 5.0)
+
+
 ## Tabanı (0,0)'da ortalanmış çatı; yüksekliği görselin oranından gelir.
 static func roof(canvas: CanvasItem, heavy: bool, width: float) -> void:
 	canvas.draw_texture_rect(tex("roof_heavy" if heavy else "roof_light"),
