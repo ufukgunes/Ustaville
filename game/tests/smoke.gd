@@ -6,6 +6,7 @@ extends SceneTree
 const SAVE_FILES: Array[String] = ["save.json", "save.bak"]
 const HOUSE := "house_001_teyze"
 const HOUSE2 := "house_002_aile"
+const HOUSE3 := "house_003_mucit"
 
 var failures := 0
 var house_data: Node
@@ -65,7 +66,7 @@ func _silence() -> void:
 
 func _test_house_data() -> void:
 	check(house_data.errors.is_empty(), "ev verisi hatasız: %s" % str(house_data.errors))
-	check(house_data.ids() == [HOUSE, HOUSE2], "evler dosya adı sırasıyla yüklendi")
+	check(house_data.ids() == [HOUSE, HOUSE2, HOUSE3], "evler dosya adı sırasıyla yüklendi")
 	check(house_data.current_id == HOUSE, "varsayılan ev seçili")
 	check(house_data.variant_for(HOUSE, "8-10").get("show_numbers") == true, "yaş varyantı")
 	check(house_data.shape(HOUSE) == Vector2i(3, 1) and house_data.shape(HOUSE2) == Vector2i(3, 2), "ev biçimi: bir kattaki oda ve kat sayısı")
@@ -576,8 +577,8 @@ func _test_parent() -> void:
 	var panel: Control = load("res://scenes/parent_panel.tscn").instantiate()
 	root.add_child(panel)
 	var lines: Array[String] = panel.progress_lines()
-	check(lines.size() == 2 and lines[0].contains("Plan ✓") and lines[0].contains("Elektrik –")
-			and lines[1].contains(HOUSE2) and lines[1].contains("Plan –"), "ebeveyn paneli: her evin çözülen bulmacaları listelenir")
+	check(lines.size() == 3 and lines[0].contains("Plan ✓") and lines[0].contains("Elektrik –")
+			and lines[1].contains(HOUSE2) and lines[1].contains("Plan –") and lines[2].contains(HOUSE3), "ebeveyn paneli: her evin çözülen bulmacaları listelenir")
 	panel.cycle_age()
 	var plan: Node2D = load("res://scenes/puzzles/plan.tscn").instantiate()
 	root.add_child(plan)
