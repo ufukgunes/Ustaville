@@ -62,7 +62,8 @@
   - `town.gd` `_ready`'de `Sfx.play_bgm()`; Sfx autoload olduğu için müzik sahneler arasında sürer. Ses -20 dB, efektler -8 dB.
   - Panelde "Müzik: açık/kapalı" (`settings.mute_bgm`); kapatınca hemen susar.
   - Smoke testi bunların hepsini ve müziğin döngüde çaldığını denetler.
-- **Kalan iş:** Müziği biri dinlemeli (ton, ses seviyesi, döngü noktası). Deprem sırasında müziğin kısılması düşünülebilir.
+  - Deprem Masası sallanırken müzik -34 dB'ye yumuşakça iner (`Sfx.duck_bgm`), bitince ya da sahneden çıkılınca geri döner.
+- **Kalan iş:** Müziği biri dinlemeli (ton, ses seviyesi, döngü noktası).
 
 ---
 
@@ -107,7 +108,8 @@
   - İkisi de `Doodles.treehouse` / `Doodles.bookcase` ile kodla çizilir (evdeki mobilyalar gibi); görsel üretimi ve onayı gerekmedi. İstenirse sonradan görselle değiştirilir.
   - Serbest mod tepsisinde de vardır. Tepsi parça sayısına göre sıklaşır; 12 yuva ekrana sığar, dokunma alanı 120 px'in altına inmez.
 - **Doğrulama:** Smoke testi (ödül kilidi, ağaç ev, geçit, düzenin hatırlanması, tepsi). Üç evde ekran görüntüsüyle bakıldı.
-- **Kalan iş:** Çocuklar kitaplığa dokunmayı kendiliğinden buluyor mu? Bulmuyorsa kitaplık arada bir kıpırdayabilir.
+  - **Keşif ipucu:** 6 saniye dokunulmazsa sırayla kitaplık aralanır, ağaç ev eğilir, disko topu sallanır (yazısız "bana dokun", §6.7). Ses yok; dokununca durur.
+- **Kalan iş:** Çocuklar ödüllere kendiliğinden dokunuyor mu? İpucu yetiyor mu, rahatsız mı ediyor? Çocuk testinde bakılmalı.
 
 ---
 
@@ -121,4 +123,5 @@
 6. **Araçlar:** `tools/export.ps1` Godot'yu `-Godot`, `GODOT_BIN`, `PATH` ve varsayılan yol sırasıyla arar. `build/ustaville-debug.apk` üretildi (67 MB; çoğu iki mimarinin Godot kütüphanesi).
 7. **Plan (8-10 yaş):** Sayı etiketleri odanın içinde, krem zeminde; dar odada iki satıra bölünür, birbirine ve kapıya binmez. 3. ev denenirken bulundu.
 8. **Testler:** `smoke.gd` TAMAM (0 hata). Çalışma sırasındaki betik hataları da hata sayılır (`OS.add_logger`): önceden bir betik hatası kontrolleri sessizce atlatıp TAMAM gösterebiliyordu.
-9. **Ödüller:** Ağaç ev ve gizli geçit (bkz. §8). Çalışma sırasındaki betik hataları da hata sayılır (`OS.add_logger`): önceden bir betik hatası kontrolleri sessizce atlatıp TAMAM gösterebiliyordu.. **Ödüller:** Ağaç ev ve gizli geçit (bkz. §8).
+9. **Ödüller:** Ağaç ev ve gizli geçit, dokunulmayınca kıpırdayan ipucuyla (bkz. §8).
+10. **Ebeveyn paneli:** Evler okunur adlarıyla (`name` alanı, isteğe bağlı) listelenir. Çalışma sırasındaki betik hataları da hata sayılır (`OS.add_logger`): önceden bir betik hatası kontrolleri sessizce atlatıp TAMAM gösterebiliyordu.. **Ödüller:** Ağaç ev ve gizli geçit (bkz. §8).
